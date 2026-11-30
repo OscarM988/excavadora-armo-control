@@ -6,7 +6,7 @@
  */
 (() => {
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
-  const API = 'https://vehiculo-iot.duckdns.org/v43';
+  const API = 'https://vehiculo-iot.duckdns.org';
   // El Control original solamente se habilita en la pantalla protegida.
   if (location.pathname.split('/').pop() !== 'control.html') return;
   const centro = document.querySelector('.bloque-extras-centro');
@@ -126,14 +126,14 @@
   (async () => {
     try {
       const s = JSON.parse(sessionStorage.getItem('armo:cliente-sesion-43') || 'null');
-      if (!s || !s.jwt || s.vence < Date.now()) {
+      if (!s || !s.jwtControl || s.vence < Date.now()) {
         acceso.hidden=true;
         mostrar('MONITOREO disponible · Control físico no autorizado en esta sesión');
         return;
       }
       acceso.hidden=true;
       mostrar('Validando CONTROL físico en AWS...');
-      await activarComprador(s.jwt);
+      await activarComprador(s.jwtControl);
       acceso.hidden=true;
     } catch (err) {
       acceso.hidden=true;
