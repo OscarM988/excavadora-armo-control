@@ -56,7 +56,17 @@
   cerrarForm.type='button';cerrarForm.textContent='Cancelar';
   for (const el of [correo,clave,ingresar,cerrarForm]) el.style.cssText='display:block;box-sizing:border-box;width:100%;margin:4px 0;padding:6px;border-radius:4px;font-size:12px';
   formulario.append(correo,clave,ingresar,cerrarForm);
-  caja.append(acceso,estado,formulario); centro.append(caja);
+  const fisico = document.createElement('div');
+  fisico.id = 'armo-estado-fisico-real';
+  fisico.setAttribute('role','status');
+  fisico.style.cssText = 'padding:6px;margin:5px 0 2px;border-radius:6px;background:#334155;border:1px solid #94a3b8;color:#fff;font-size:10px;font-weight:700;line-height:1.35';
+  const estadoFisico = (texto, tipo='pendiente') => {
+    fisico.textContent = texto;
+    fisico.style.background = tipo==='ok' ? '#14532d' : tipo==='error' ? '#7f1d1d' : '#334155';
+    fisico.style.borderColor = tipo==='ok' ? '#4ade80' : tipo==='error' ? '#f87171' : '#94a3b8';
+  };
+  estadoFisico('CONTROL AWS: SIN COMPROBAR');
+  caja.append(acceso,estado,fisico,formulario); centro.append(caja);
   const cerrar = () => {
     demoCancelada=true;
     if(token) void detener();
@@ -65,7 +75,8 @@
     const b=document.getElementById('btnDetener');if(b)b.disabled=true;
     document.querySelectorAll('.extras-mini-grid .btn-extra-mini').forEach(b=>b.disabled=true);
     for(const id of ['btnEjecutarDemo','btnCancelarDemo']){const b=document.getElementById(id);if(b)b.disabled=true;}
-    mostrar('Sesión cerrada · Sin control físico');
+    estadoFisico('CONTROL DESACTIVADO · SIN SESIÓN');
+     mostrar('Sesión cerrada · Sin control físico');
     window.dispatchEvent(new Event('armo:comprador-control-revocado'));
   };
   acceso.addEventListener('click',()=>{
@@ -79,7 +90,12 @@
     try {
       const headers={'Content-Type':'application/json',...(jwt?{Authorization:'Bearer '+jwt}:{})};
       const r=await fetch(API+url,{...opciones,headers,signal:c.signal,cache:'no-store'});
-      if(!r.ok) throw new Error('AWS HTTP '+r.status);
+      if(!r.ok){
+        estadoFisico(r.status===423 ? 'CONTROL BLOQUEADO POR SEGURIDAD' : 'ERROR DE AWS: HTTP '+r.status,'error');
+        let detalles=null;
+        try { detalles=await r.json(); } catch (_) {}
+        throw new Error((typeof detalles?.detail==='string' && detalles.detail) ? detalles.detail : 'AWS HTTP '+r.status);
+      }
       return await r.json();
     } finally {clearTimeout(limite);}
   }
@@ -102,7 +118,8 @@
       const b=document.getElementById('btnDetener');if(b)b.disabled=false;
       document.querySelectorAll('.extras-mini-grid .btn-extra-mini').forEach(b=>b.disabled=false);
       for(const id of ['btnEjecutarDemo','btnCancelarDemo']){const b=document.getElementById(id);if(b)b.disabled=false;}
-      mostrar('Comprador autorizado · Control disponible para su unidad asignada');
+      estadoFisico('COMPRADOR AUTORIZADO · DESPACHO AWS SIN COMPROBAR');
+       mostrar('Comprador autorizado · Control disponible para su unidad asignada');
       // Habilitación visual de DEMO: únicamente después de validar en AWS
       // la propiedad del vehículo y su catálogo de comandos permitidos.
       const pasosDemoRequeridos=['AVANZAR','GIRAR_DERECHA','EXCAVAR','DESCARGAR_PALA','RETROCEDER','DETENER'];
@@ -154,9 +171,11 @@
     if(version!==sesion)throw new Error('Sesión cambiada');
     if(resultado.ejecutado===true){
       if(extras.includes(nombre)) window.dispatchEvent(new CustomEvent("armo:control-api-evento",{detail:{nombre,etapa:"ACEPTADO_POR_API"}}));
-      mostrar('AWS aceptó '+nombre+' · Comando enviado (sin acuse del ESP8266)');
+      estadoFisico('ORDEN PUBLICADA POR AWS · SIN ACUSE FÍSICO','ok');
+      mostrar('AWS publicó '+nombre+' · Recepción del ESP8266 no confirmada');
     } else {
-      mostrar('AWS validó '+nombre+' · Sin movimiento físico');
+      estadoFisico('CONTROL FÍSICO DESHABILITADO EN AWS','error');
+      mostrar(resultado.motivo || ('AWS validó '+nombre+' · Sin movimiento físico'));
     }
     return resultado;
   }
