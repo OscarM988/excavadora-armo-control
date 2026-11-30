@@ -6,6 +6,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <title>Mis vehículos | EXCAVADORA-ARMO</title>
+  <meta name="theme-color" content="#172033">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 
   <style>
     :root {
@@ -163,16 +165,121 @@
         padding: 18px;
       }
     }
+    /* ARMO-COMPRADOR-IDENTIDAD-V1: estilo visual compartido con Administración.
+       Estos estilos no alteran permisos, rutas, peticiones ni lógica de control. */
+    .encabezado {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 14px 22px;
+      background: #172033;
+      border-bottom: 0;
+      text-align: left;
+    }
+
+    .encabezado .marca {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .encabezado .marca img {
+      display: block;
+      flex: 0 0 40px;
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+    }
+
+    .encabezado .marca h1 {
+      margin: 0;
+      color: #f9fafb;
+      font-size: 21px;
+      line-height: 1.2;
+      letter-spacing: 0.02em;
+    }
+
+    .encabezado .marca p {
+      margin: 3px 0 0;
+      color: #cbd5e1;
+      font-size: 12px;
+    }
+
+    .encabezado .sesion {
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+
+    .navegacion {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 9px 22px;
+      background: #0e1d34;
+      border-bottom: 1px solid #334155;
+    }
+
+    .navegacion a {
+      display: inline-block;
+      padding: 9px 15px;
+      border-radius: 6px;
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    .navegacion a:hover,
+    .navegacion a:focus-visible {
+      background: #2b405f;
+      color: #ffffff;
+    }
+
+    .navegacion a.activo,
+    .navegacion a.activo:hover,
+    .navegacion a.activo:focus-visible {
+      background: #facc15;
+      color: #172033;
+    }
+
+    @media (max-width: 600px) {
+      .encabezado {
+        padding: 12px;
+        gap: 8px;
+      }
+      .encabezado .marca h1 { font-size: 17px; }
+      .encabezado .sesion { font-size: 11px; }
+      .navegacion { padding: 8px 12px; }
+      .navegacion a { padding: 8px 10px; }
+    }
   </style>
   <script src="assets/js/armo-guard-43.js?v=20261125"></script>
 </head>
 
 <body>
 
-  <header>
-    <h1>EXCAVADORA-ARMO</h1>
-    <p>Portal de compradores | Mis vehículos</p>
+  <header class="encabezado">
+    <div class="marca">
+      <img src="assets/favicon.svg" alt="" width="40" height="40">
+      <div>
+        <h1>EXCAVADORA-ARMO</h1>
+        <p>Plataforma comercial IoT</p>
+      </div>
+    </div>
+    <div class="sesion" aria-label="Área de acceso">
+      <span>Portal de compradores</span>
+    </div>
   </header>
+
+  <nav class="navegacion" aria-label="Navegación principal">
+    <a href="index.html">INICIO</a>
+    <a href="comprador.html" class="activo" aria-current="page">MIS VEHÍCULOS</a>
+  </nav>
 
   <main>
 
