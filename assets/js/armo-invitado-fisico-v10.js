@@ -14,6 +14,7 @@
   let token = null;
   let caduca = 0;
   let pendiente = Promise.resolve();
+  let generacionParada = 0;
   let puntero = null;
   let zonaActiva = null;
   let ultimoCodigo = 0;
@@ -42,6 +43,7 @@
   const finalizar = $('armo-ex-v10-finalizar');
   const codigo = $('armo-ex-v10-codigo');
   const reloj = $('armo-ex-v10-reloj');
+  const botonDetenerFisico = $('btnDetener');
   const activo = () => Boolean(token && Date.now() < caduca);
   function aviso(s) { estado.textContent = s; }
 
@@ -60,16 +62,48 @@
   function bloquear(razon) {
     token=null; caduca=0; puntero=null; zonaActiva=null; ultimoCodigo=0;
     finalizar.disabled=true; activar.disabled=false; codigo.disabled=false;
+    habilitarExtrasFisicosV11(false);
+    if (botonDetenerFisico) botonDetenerFisico.disabled = true;
     if (timer) { clearInterval(timer); timer=null; }
     reloj.textContent='Sin sesión';
     if (razon) aviso(razon);
   }
 
+
+
   async function detener(t) {
-    if (!t) return;
-    try { await api('/invitado/exhibicion/sesiones/comandos', {codigo_comando:13,duracion_ms:1}, t); }
-    catch (_) { aviso('No se confirmó DETENER remoto. Debe existir parada física independiente.'); }
+    if (!t) return false;
+
+    try {
+      const respuesta = await api(
+        '/invitado/exhibicion/sesiones/comandos',
+        {codigo_comando: 13, duracion_ms: 1},
+        t
+      );
+
+      if (!respuesta || respuesta.publicado !== true) {
+        throw new Error('DETENER no confirmado por la API');
+      }
+
+      // Esperar el bloqueo de 1 segundo del backend.
+      await new Promise(resolve => setTimeout(resolve, 1100));
+
+      return true;
+
+    } catch (error) {
+      // Cancelar movimientos que todavia esperen en la cola.
+      generacionParada++;
+
+      // Impedir nuevas ordenes con la sesion actual.
+      bloquear(
+        'ALERTA: no se confirmo DETENER remoto. ' +
+        'Control bloqueado. Verifica la parada fisica.'
+      );
+
+      return false;
+    }
   }
+
   async function cerrar() {
     const t=token; bloquear('Finalizando demostración física...');
     if (!t) return;
@@ -85,6 +119,8 @@
       if (!d.control_fisico || !d.token_sesion) throw Error('El servidor no autorizó control físico');
       token=d.token_sesion; caduca=Date.now()+Math.min(60,Number(d.duracion_segundos)||60)*1000;
       codigo.value=''; codigo.disabled=true; finalizar.disabled=false;
+      habilitarExtrasFisicosV11(true);
+      if (botonDetenerFisico) botonDetenerFisico.disabled = false;
       aviso(`Unidad ${d.id_vehiculo} autorizada. Usa los joysticks del panel; pulsos de hasta 500 ms. DETENER siempre prioritario.`);
       timer=setInterval(()=>{
         const seg=Math.max(0,Math.ceil((caduca-Date.now())/1000));
@@ -94,6 +130,120 @@
     } catch(e) { aviso(`Exhibición física no disponible: ${e.message}`); activar.disabled=false; }
   });
   finalizar.addEventListener('click', cerrar);
+
+  // EXHIBICION FISICA V11: funciones especiales autorizadas.
+  const botonesExtrasFisicosV11 = Array.from(
+    document.querySelectorAll('.extras-mini-grid .btn-extra-mini')
+  );
+  const codigosExtrasFisicosV11 = [5, 6, 7];
+  const nombresExtrasFisicosV11 = ['Musica', 'Velocidad', 'Luces'];
+
+  function habilitarExtrasFisicosV11(habilitar) {
+    botonesExtrasFisicosV11.slice(0, 3).forEach(b => {
+      b.disabled = !habilitar;
+    });
+  }
+
+  // El controlador virtual tambien modifica disabled.
+  // Durante la sesion fisica se conserva la habilitacion.
+  for (const b of botonesExtrasFisicosV11.slice(0, 3)) {
+    new MutationObserver(() => {
+      if (activo() && b.disabled) b.disabled = false;
+    }).observe(b, {
+      attributes: true,
+      attributeFilter: ['disabled']
+    });
+  }
+
+  document.addEventListener('click', e => {
+    if (!activo() || !(e.target instanceof Element)) return;
+
+    const boton = e.target.closest(
+      '.extras-mini-grid .btn-extra-mini'
+    );
+    if (!boton) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const indice = botonesExtrasFisicosV11.indexOf(boton);
+    const codigoExtra = codigosExtrasFisicosV11[indice];
+
+    // DEMO fisica todavia no autorizada.
+    if (!codigoExtra) {
+      aviso('DEMO fisica pendiente de validacion.');
+      return;
+    }
+
+    if (puntero !== null) {
+      aviso('Suelta el joystick antes de utilizar los extras.');
+      return;
+    }
+
+    const t = token;
+    const generacion = generacionParada;
+
+    pendiente = pendiente.catch(() => {}).then(async () => {
+      if (!activo() || token !== t || generacion !== generacionParada) return;
+
+      try {
+        const respuesta = await api(
+          '/invitado/exhibicion/sesiones/comandos',
+          {codigo_comando: codigoExtra, duracion_ms: 250},
+          t
+        );
+
+        aviso(respuesta.publicado
+          ? nombresExtrasFisicosV11[indice] +
+            ': orden publicada, sin confirmacion del hardware.'
+          : 'Orden no publicada.');
+
+
+
+      } catch (error) {
+        aviso(nombresExtrasFisicosV11[indice] +
+          ': ' + error.message);
+        await detener(t);
+      }
+    });
+  }, true);
+  // Impedir que el controlador virtual deshabilite DETENER
+  // mientras exista una sesion fisica autorizada.
+  if (botonDetenerFisico) {
+    new MutationObserver(() => {
+      if (activo() && botonDetenerFisico.disabled) {
+        botonDetenerFisico.disabled = false;
+      }
+    }).observe(botonDetenerFisico, {
+      attributes: true,
+      attributeFilter: ['disabled']
+    });
+  }
+
+  // DETENER central durante una sesion fisica autorizada.
+  document.addEventListener('click', e => {
+    if (!activo()) return;
+    if (!(e.target instanceof Element)) return;
+    if (!e.target.closest('#btnDetener')) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    const t = token;
+    generacionParada++;
+    puntero = null;
+    zonaActiva = null;
+    ultimoCodigo = 0;
+
+    // Solicitar DETENER inmediatamente.
+    void detener(t);
+
+    // Repetir DETENER tras los comandos pendientes,
+    // evitando que una solicitud anterior deje el motor activo.
+    pendiente = pendiente.catch(() => {}).then(() => detener(t));
+
+    aviso('DETENER fisico solicitado al vehiculo.');
+  }, true);
 
   function direccionDeEvento(el,e) {
     const b=el.getBoundingClientRect();
@@ -130,9 +280,10 @@
     if (code===ultimoCodigo && ahora-ultimoEnvio<650) return;
     ultimoCodigo=code;ultimoEnvio=ahora;
     const t=token;
+    const generacion = generacionParada;
     // Se serializan comandos: nunca se envía simultáneamente otro movimiento.
     pendiente=pendiente.catch(()=>{}).then(async()=>{
-      if (!activo() || token!==t) return;
+      if (!activo() || token!==t || generacion!==generacionParada) return;
       try {
         const d=await api('/invitado/exhibicion/sesiones/comandos',{codigo_comando:code,duracion_ms:350},t);
         aviso(d.publicado?'Orden enviada a API/WSS (NO es confirmación física del motor).':'Orden no publicada');
@@ -165,23 +316,63 @@
     pintarJoystick(zonaActiva,e,dir);
     if(dir)mover(CODIGOS[zonaActiva.id][dir]);
   },true);
-  for(const tipo of ['pointerup','pointercancel']){
-    document.addEventListener(tipo,e=>{
-      if(!activo()||puntero!==e.pointerId)return;
-      e.preventDefault();e.stopImmediatePropagation();
-      puntero=null; zonaActiva=null; ultimoCodigo=0;
-      const t=token;
-      pendiente=pendiente.catch(()=>{}).then(()=>detener(t));
-    },true);
+
+  // Parada prioritaria al soltar o cancelar el joystick.
+  for (const tipo of ['pointerup', 'pointercancel']) {
+    document.addEventListener(tipo, e => {
+      if (!activo() || puntero !== e.pointerId) return;
+
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      generacionParada++;
+      puntero = null;
+      zonaActiva = null;
+      ultimoCodigo = 0;
+
+      const t = token;
+
+      // DETENER sin esperar la cola.
+      void detener(t);
+
+      // Segunda solicitud tras las operaciones en curso.
+      pendiente = pendiente.catch(() => {}).then(() => detener(t));
+    }, true);
   }
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden && token){const t=token; pendiente=pendiente.catch(()=>{}).then(()=>detener(t));}
+
+  // Parada prioritaria al ocultar la pagina.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !token) return;
+
+    generacionParada++;
+    puntero = null;
+    zonaActiva = null;
+    ultimoCodigo = 0;
+
+    const t = token;
+
+    void detener(t);
+    pendiente = pendiente.catch(() => {}).then(() => detener(t));
   });
-  window.addEventListener('pagehide',()=>{
-    if (!token)return;
-    // En cierre inesperado no se garantiza la solicitud: watchdog físico OBLIGATORIO.
-    fetch(API+'/invitado/exhibicion/sesiones/finalizar',{
-      method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
-      body:'{}',keepalive:true,cache:'no-store'}).catch(()=>{});
+
+
+  // Cierre inesperado de la pagina.
+  // La finalizacion es de mejor esfuerzo.
+  window.addEventListener('pagehide', () => {
+    if (!token) return;
+
+    generacionParada++;
+
+    fetch(API + '/invitado/exhibicion/sesiones/finalizar', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + token
+      },
+      body: '{}',
+      keepalive: true,
+      cache: 'no-store'
+    }).catch(() => {});
   });
+
 })();
