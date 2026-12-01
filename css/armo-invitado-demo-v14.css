@@ -1,0 +1,6 @@
+/* V14. Controles de demo física dentro del área supervisada existente. */
+#armo-exhibicion-fisica-v10 #armo-ex-v14-demo, #armo-exhibicion-fisica-v10 #armo-ex-v14-cancelar-demo {font-weight:800;line-height:1.35;min-height:41px;border-radius:7px;padding:9px 11px;white-space:normal}
+#armo-exhibicion-fisica-v10 #armo-ex-v14-demo {background:#facc15;color:#172033;border:1px solid #f59e0b}
+#armo-exhibicion-fisica-v10 #armo-ex-v14-cancelar-demo {background:#ae1f3b;color:#fff;border:1px solid #ef4444}
+#armo-exhibicion-fisica-v10 #armo-ex-v14-demo:disabled,#armo-exhibicion-fisica-v10 #armo-ex-v14-cancelar-demo:disabled {opacity:.52;cursor:not-allowed}
+

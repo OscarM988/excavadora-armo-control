@@ -1,4 +1,4 @@
-"use strict";
+﻿"use strict";
 /* EXCAVADORA-ARMO 4.3 · Exhibición física con autorizacion de un solo uso.
  * Se superpone al control original SOLO cuando existe una sesion fisica validada.
  * No altera el control virtual mientras la API no habilite exhibicion fisica.
@@ -373,6 +373,143 @@
       keepalive: true,
       cache: 'no-store'
     }).catch(() => {});
+  });
+
+
+  // ARMO-DEMO-FISICA-V14
+  // Se añade dentro del controlador físico V10 para REUTILIZAR su token en
+  // memoria, su API autorizada y los mecanismos de DETENER ya existentes.
+  // No conecta con la API original sin autenticación.
+  let demoFisicaEnCursoV14 = false;
+  let demoFisicaCanceladaV14 = false;
+  const demoFisicaPasosV14 = [
+    {nombre:'Avanzar', codigo:1, ms:180},
+    {nombre:'Excavar', codigo:9, ms:180},
+    {nombre:'Descargar pala', codigo:10, ms:180}
+  ];
+  const exAccesoV14 = caja.querySelector('.armo-exhibicion-acceso');
+  const exDemoV14 = document.createElement('button');
+  exDemoV14.type = 'button';
+  exDemoV14.id = 'armo-ex-v14-demo';
+  exDemoV14.textContent = 'EJECUTAR DEMO FÍSICA';
+  exDemoV14.disabled = true;
+  const exCancelDemoV14 = document.createElement('button');
+  exCancelDemoV14.type = 'button';
+  exCancelDemoV14.id = 'armo-ex-v14-cancelar-demo';
+  exCancelDemoV14.textContent = 'CANCELAR DEMO / DETENER';
+  exCancelDemoV14.disabled = true;
+  exAccesoV14?.append(exDemoV14,exCancelDemoV14);
+  const demoOriginalV14 = document.getElementById('btnEjecutarDemo');
+  const cancelarOriginalV14 = document.getElementById('btnCancelarDemo');
+  let demoUltimoEstadoV14 = false;
+  const refrescarDemoV14 = () => {
+    const autorizada = activo();
+    exDemoV14.disabled = !autorizada || demoFisicaEnCursoV14;
+    const demoExtra = document.querySelectorAll('.extras-mini-grid .btn-extra-mini')[3];
+    if (demoExtra) demoExtra.disabled = !autorizada || demoFisicaEnCursoV14;
+    exCancelDemoV14.disabled = !demoFisicaEnCursoV14;
+    if (demoOriginalV14) {
+      if (autorizada !== demoUltimoEstadoV14) {
+        demoOriginalV14.textContent = autorizada ? 'EJECUTAR DEMO FÍSICA' : 'Ejecutar DEMO virtual';
+      }
+    }
+    if (cancelarOriginalV14 && autorizada !== demoUltimoEstadoV14) {
+      cancelarOriginalV14.textContent = autorizada ? 'CANCELAR DEMO FÍSICA' : 'Cancelar DEMO virtual';
+    }
+    demoUltimoEstadoV14 = autorizada;
+  };
+  setInterval(refrescarDemoV14, 300);
+  refrescarDemoV14();
+
+  function solicitarCancelacionV14() {
+    if (!demoFisicaEnCursoV14) return;
+    demoFisicaCanceladaV14 = true;
+    aviso('Cancelando DEMO física. DETENER enviado; comprobar parada real.');
+    const actual = token;
+    if (actual) void detener(actual); // Prioridad de parada; también se repetirá al concluir el pulso.
+  }
+
+  async function ejecutarDemoFisicaV14() {
+    if (!activo() || demoFisicaEnCursoV14) return;
+    if (puntero !== null) { aviso('Suelta los joysticks antes de la DEMO.'); return; }
+    const t = token;
+    const g = generacionParada;
+    // Cada orden dispone de su propia reserva y parada V12.
+    demoFisicaEnCursoV14 = true;
+    demoFisicaCanceladaV14 = false;
+    refrescarDemoV14();
+    try {
+      await pendiente.catch(() => {});
+      for (const [indice, paso] of demoFisicaPasosV14.entries()) {
+        if (!activo() || token !== t || g !== generacionParada || demoFisicaCanceladaV14) {
+          throw Error('DEMO cancelada o sesión finalizada');
+        }
+        if (Date.now() + 4000 > caduca) throw Error('Queda poco tiempo de sesión para continuar la DEMO');
+        aviso(`DEMO física ${indice+1}/${demoFisicaPasosV14.length}: ${paso.nombre} (${paso.ms} ms).`);
+        const r = await api('/invitado/exhibicion/sesiones/comandos', {
+          codigo_comando:paso.codigo,duracion_ms:paso.ms
+        },t);
+        if (!r || r.publicado !== true) throw Error('AWS no confirmó la publicación del comando');
+        // El backend envía DETENER después de cada pulso; el margen evita
+        // la reserva de un segundo y el solapamiento de comandos.
+        await new Promise(resolve => setTimeout(resolve, 1450));
+      }
+      aviso('DEMO finalizada: órdenes publicadas, sin acuse eléctrico del ESP8266.');
+    } catch (err) {
+      aviso('DEMO interrumpida: ' + err.message + '. Verifica la parada física.');
+    } finally {
+      // La parada se solicita aunque falle un paso, expire el turno o
+      // el usuario cancele. Ningún comando posterior puede iniciarse.
+      demoFisicaCanceladaV14 = true;
+      if (t && token === t) await detener(t);
+      demoFisicaEnCursoV14 = false;
+      refrescarDemoV14();
+    }
+  }
+
+  exDemoV14.addEventListener('click', () => { void ejecutarDemoFisicaV14(); });
+  exCancelDemoV14.addEventListener('click', solicitarCancelacionV14);
+
+  // Captura en window ANTES del controlador virtual de document.
+  // Un invitado sin autorización conserva la DEMO virtual existente.
+  window.addEventListener('click', e => {
+    if (!(e.target instanceof Element)) return;
+    const objetivo = e.target.closest('button');
+    if (!objetivo) return;
+    const esDemoOriginal = objetivo.id === 'btnEjecutarDemo';
+    const esCancelarOriginal = objetivo.id === 'btnCancelarDemo';
+    const esBotonExtra = objetivo.matches('.extras-mini-grid .btn-extra-mini');
+    const esExtraDemo = esBotonExtra &&
+      Array.from(document.querySelectorAll('.extras-mini-grid .btn-extra-mini')).indexOf(objetivo) === 3;
+
+    if (demoFisicaEnCursoV14 && (objetivo.id === 'btnDetener' || objetivo.id === 'armo-ex-v10-finalizar')) {
+      demoFisicaCanceladaV14 = true;
+      // El manejador físico original publica DETENER o finaliza la sesión.
+      return;
+    }
+    if (demoFisicaEnCursoV14 && esBotonExtra) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      aviso('DEMO en curso. Pulsa CANCELAR DEMO / DETENER para interrumpirla.');
+      return;
+    }
+    if ((esDemoOriginal || esExtraDemo) && activo()) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      void ejecutarDemoFisicaV14();
+      return;
+    }
+    if (esCancelarOriginal && demoFisicaEnCursoV14) {
+      e.preventDefault();e.stopImmediatePropagation();solicitarCancelacionV14();
+    }
+  }, true);
+  window.addEventListener('pointerdown', e => {
+    if (!demoFisicaEnCursoV14 || !(e.target instanceof Element)) return;
+    if (e.target.closest('#joystick,#joystickBrazo')) {
+      e.preventDefault();e.stopImmediatePropagation();
+    }
+  }, true);
+  window.addEventListener('pagehide', () => { demoFisicaCanceladaV14 = true; });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) demoFisicaCanceladaV14 = true;
   });
 
 })();

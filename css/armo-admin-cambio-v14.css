@@ -1,0 +1,19 @@
+/* V14. Panel aislado de administración: no modifica estilos anteriores. */
+#armo-cambio-v14 {box-sizing:border-box;margin:12px 0 18px;padding:18px;border:1px solid #516987;border-radius:12px;background:#14263f;color:#f8fafc}
+#armo-cambio-v14 * {box-sizing:border-box}
+#armo-cambio-v14 .armo-cambio-titular {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+#armo-cambio-v14 h3 {margin:0 0 6px;font-size:1.15rem;color:#facc15;line-height:1.3}
+#armo-cambio-v14 p {margin:6px 0 12px;line-height:1.45}
+#armo-cambio-v14 .armo-cambio-botones {display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+#armo-cambio-v14 button {background:#facc15;color:#101827;border:0;border-radius:8px;padding:10px 15px;font-weight:700;cursor:pointer;max-width:100%;white-space:normal}
+#armo-cambio-v14 button:disabled {opacity:.45;cursor:not-allowed}
+#armo-cambio-v14 .armo-cambio-pie {display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#armo-cambio-v14 #armo-cambio-restaurar {background:#334f77;color:#fff}
+#armo-cambio-v14 #armo-cambio-estado {margin:0;flex:1 1 240px;color:#facc15}
+@media (max-width:580px) {#armo-cambio-v14 {padding:12px} #armo-cambio-v14 button {width:100%}}
+
+#armo-cambio-v14 .armo-invitado-panel {margin:18px 0 14px;padding:15px;border:1px solid #4b7297;border-radius:10px;background:#101f35}
+#armo-cambio-v14 .armo-invitado-panel h4 {font-size:1rem;margin:0 0 7px;color:#facc15}
+#armo-cambio-v14 .armo-invitado-panel p {margin:4px 0 9px}
+#armo-cambio-v14 #armo-cambio-revocar {background:#334f77;color:#fff}
+#armo-cambio-v14 #armo-cambio-invitado-estado {color:#facc15;min-height:1.4rem;font-size:.9rem}
