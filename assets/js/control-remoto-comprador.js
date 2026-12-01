@@ -17,10 +17,13 @@
     direccion: document.getElementById('direccionActual'),
     brazo: document.getElementById('brazoActual')
   };
-  const mapa = {
-    direccion: {arriba:'AVANZAR', abajo:'RETROCEDER', izquierda:'GIRAR_IZQUIERDA', derecha:'GIRAR_DERECHA'},
-    brazo: {arriba:'DESCARGAR_PALA', abajo:'EXCAVAR', izquierda:'GIRAR_VEHICULO_IZQUIERDA', derecha:'GIRAR_VEHICULO_DERECHA'}
-  };
+  const compartido = window.ARMOControlUnico43;
+  if (!compartido) {
+    const aviso = document.querySelector('.control-aviso');
+    if (aviso) aviso.textContent = 'Control fisico bloqueado: modulo comun no disponible';
+    return;
+  }
+  const mapa = {direccion: compartido.direcciones.joystick, brazo: compartido.direcciones.joystickBrazo};
   // Los codigos se obtienen del catalogo autorizado en RDS, no se adivinan.
   const extras = ['MUSICA','CAMBIAR_VELOCIDAD','LUZ_LED'];
   const nombreACodigo = new Map();
@@ -266,7 +269,7 @@
   document.getElementById('btnDetener')?.addEventListener('click',()=>{void detener();},true);
   // DEMO programada: secuencia de movimientos cortos; NO pulsa DEMO autonoma
   // del juguete. Cada paso tiene DETENER y un retardo para evitar solapamiento.
-  const pasosDemo = ['AVANZAR','GIRAR_DERECHA','EXCAVAR','DESCARGAR_PALA','RETROCEDER'];
+  const pasosDemo = compartido.pasosDemo.map(paso => paso.nombre);
   const pausa = ms => new Promise(resolve=>setTimeout(resolve,ms));
   async function ejecutarDemo(){
     if(!token || ocupado || vozActiva || demoActiva || movimiento || document.hidden){
