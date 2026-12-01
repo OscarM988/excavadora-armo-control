@@ -5,33 +5,14 @@
  */
 (() => {
   const API = 'https://vehiculo-iot.duckdns.org/v43';
-  const STORAGE = 'armo:acceso-43-handoff';
 
-  function jwtAdmin() {
-    try {
-      const sesion = JSON.parse(sessionStorage.getItem(STORAGE) || 'null');
-      if (sesion?.rol === 'administrador' && sesion.jwt && Number(sesion.vence) > Date.now()) {
-        return sesion.jwt;
-      }
-    } catch (_) {}
-    throw Error('Inicia sesion como administrador antes de generar codigos.');
-  }
+
   async function solicitar(ruta, body) {
-    const r = await fetch(API + ruta, {
-      method: 'POST',
-      cache: 'no-store',
-      headers: {
-        'Authorization': 'Bearer ' + jwtAdmin(),
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify(body ?? {})
-    });
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      throw Error((typeof data.detail === 'string' ? data.detail : 'Error de autorizacion') + ` (HTTP ${r.status})`);
+    const puente = window.armoAdminDemoApiV142;
+    if (typeof puente !== 'function') {
+      throw new Error('No se cargo el enlace con Administracion. Actualiza la pagina.');
     }
-    return data;
+    return puente(ruta, {method:'POST', body:body ?? {}});
   }
 
   function preparar() {

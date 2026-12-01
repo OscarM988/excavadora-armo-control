@@ -4,7 +4,7 @@
    No altera la asignación de EXC-ARMO-003 ni habilita hardware adicional. */
 (() => {
   const BASE = 'https://vehiculo-iot.duckdns.org/v43';
-  const STORAGE = 'armo:acceso-43-handoff';
+
   const seccion = document.getElementById('asignaciones');
   if (!seccion || document.getElementById('armo-cambio-v14')) return;
   const cont = document.createElement('section');
@@ -45,21 +45,12 @@
   const revocar = $('armo-cambio-revocar');
   const estadoInvitado = $('armo-cambio-invitado-estado');
   let instantanea = null, trabajando = false;
-  function auth() {
-    const data = JSON.parse(sessionStorage.getItem(STORAGE) || 'null');
-    if (!data || data.rol !== 'administrador' || !data.jwt || Number(data.vence) < Date.now()) {
-      throw new Error('Inicia sesión nuevamente como administrador.');
-    }
-    return data.jwt;
-  }
   async function api(path, metodo = 'GET', body) {
-    const headers = {Accept:'application/json', Authorization: 'Bearer ' + auth()};
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const res = await fetch(BASE + path, {method:metodo,headers,cache:'no-store',
-      ...(body === undefined ? {} : {body:JSON.stringify(body)})});
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Error((typeof data.detail === 'string' ? data.detail : 'Solicitud rechazada') + ` (HTTP ${res.status})`);
-    return data;
+    const puente = window.armoAdminDemoApiV142;
+    if (typeof puente !== 'function') {
+      throw new Error('No se cargo el enlace con Administracion. Actualiza la pagina.');
+    }
+    return puente(path, {method:metodo, body});
   }
   function ocupando(m) {
     trabajando = m;
@@ -150,6 +141,20 @@
   });
   restaurar.addEventListener('click', () => cambiar(4,'Comprador3'));
   consultar.addEventListener('click', cargar);
+  window.addEventListener('armo:admin-session-v142', evento => {
+    if (evento.detail && evento.detail.activa) {
+      cargar();
+    } else {
+      instantanea = null;
+      lista.replaceChildren();
+      actual.textContent = 'Inicia sesion como administrador para consultar permisos.';
+      estado.textContent = '';
+      estadoInvitado.textContent = '';
+      restaurar.disabled = true;
+      invitar.disabled = true;
+      revocar.disabled = true;
+    }
+  });
   // Consulta sólo cuando el usuario pide verla; no crea sesión en segundo plano.
   cargar();
 })();

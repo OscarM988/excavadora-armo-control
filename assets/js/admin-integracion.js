@@ -408,6 +408,10 @@
   // ==========================================
 
   function actualizarSesion() {
+    // Notificar sin exponer el JWT; habilita botones tras login y revoca al salir.
+    window.dispatchEvent(new CustomEvent('armo:admin-session-v142', {
+      detail: {activa: Boolean(token)}
+    }));
     if ($("estadoSesion")) {
       $("estadoSesion").textContent = token
         ? "Administrador autenticado · AWS/RDS"
@@ -1120,6 +1124,17 @@
     });
   }
 
+  // ARMO-ADMIN-API-V142: puente acotado con la sesion administrativa en memoria.
+  // El JWT nunca se copia al DOM, una variable global ni sessionStorage.
+  window.armoAdminDemoApiV142 = function(ruta, opciones = {}) {
+    const metodo = String(opciones.method || 'GET').toUpperCase();
+    const permitido =
+      (metodo === 'GET' && ruta === '/admin/demo-fisica/estado') ||
+      (metodo === 'POST' && ruta === '/admin/demo-fisica/cambiar') ||
+      (metodo === 'POST' && /^\/admin\/exhibicion\/unidades\/[1-9]\d*\/(autorizar|revocar)$/.test(ruta));
+    if (!permitido) return Promise.reject(new Error('Ruta administrativa no permitida.'));
+    return solicitar(ruta, {method:metodo, body:opciones.body});
+  };
   function iniciar() {
     crearAcceso();
     enlazarEditorAdministrativo();
