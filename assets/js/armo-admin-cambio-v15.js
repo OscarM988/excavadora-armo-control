@@ -121,16 +121,14 @@
       b.disabled = trabajando || !valido || Number(b.dataset.usuario) === actualId;
       b.setAttribute('aria-pressed', String(Number(b.dataset.usuario) === Number(pendiente?.id)));
     });
-    const espera = Boolean(instantanea?.ocupado);
-    const soloComercial = soloComercialHabilitado();
-    const traspasoPermitido = !espera || soloComercial;
+    // Nunca usar /admin/demo-fisica/cambiar como alternativa si se libera un lock.
+    // Solo el endpoint comercial explícito puede cambiar propietario desde este panel.
+    const traspasoPermitido = soloComercialHabilitado();
     confirmar.disabled = trabajando || !valido || !pendiente || !traspasoPermitido || !parada.checked;
-    confirmar.textContent = soloComercial
+    confirmar.textContent = traspasoPermitido
       ? 'Registrar solo titularidad en RDS (sin control físico)'
-      : 'Confirmar cambio en RDS';
-    avisoConfirmacion.textContent = soloComercial
-      ? 'Confirmo que este cambio es SOLO comercial y NO autoriza movimiento ni libera ADMIN-DEMO43. Los motores permanecen sin alimentación.'
-      : 'Confirmo personalmente que el equipo está inmóvil y que no hay otra persona utilizándolo. Esta confirmación no sustituye una comprobación física de parada.';
+      : 'Traspaso comercial no habilitado';
+    avisoConfirmacion.textContent = 'Confirmo que solicito SOLO una actualización comercial de RDS. No autoriza movimientos ni libera ADMIN-DEMO43. Los motores permanecen sin alimentación.';
     cancelar.disabled = trabajando || !pendiente;
     const destino3 = buscarCompradorPorNombre('Comprador3');
     restaurar.disabled = trabajando || !valido || !destino3 || actualId === Number(destino3.id_usuario);
@@ -153,8 +151,7 @@
         + 'El servidor no permite transferir el control hasta recuperar la parada segura. '
         + 'No se ha enviado ningún cambio a RDS.';
     } else {
-      estado.textContent = 'Equipo sin reserva reportada. Comprueba la parada, marca la confirmación '
-        + 'y pulsa “Confirmar cambio en RDS”.';
+      estado.textContent = 'Aunque no se informe reserva activa, la API todavía no habilita el traspaso solo comercial. La selección queda pendiente; no se modifica RDS.';
     }
     actualizarControles();
   }
@@ -199,7 +196,7 @@
         ? (soloComercialHabilitado()
           ? `RESERVA ACTIVA${tipo}. Se admite únicamente cambio comercial de titularidad en RDS, sin liberar control físico ni permitir invitados. Conserva ADMIN-DEMO43.`
           : `RESERVA ACTIVA${tipo}. Puedes elegir comprador, pero no confirmar traspaso ni generar invitado hasta que AWS autorice un procedimiento seguro. No borres vehiculo_1.lock ni ADMIN-DEMO43.`)
-        : 'La API informa que no existe una reserva de control activa. La parada física sigue siendo obligatoria.';
+        : 'La API informa que no existe una reserva de control activa. El traspaso solo comercial no se habilita sin autorización explícita del backend.';
       bloqueo.classList.toggle('activo', Boolean(d.ocupado));
       invitadoEstado.textContent = d.invitado_activo
         ? 'Hay un invitado activo. Finaliza su acceso antes de intentar otro turno; DETENER publicado no es prueba física de parada.'
@@ -220,7 +217,7 @@
           ? `Puedes registrar solo la titularidad de ${pendiente.nombre} en RDS; el control físico seguirá bloqueado.`
           : d.ocupado
             ? `La selección de ${pendiente.nombre} sigue pendiente; NO se envió un cambio a RDS.`
-            : `Puedes confirmar el cambio a ${pendiente.nombre} tras verificar la parada.`)
+            : `El cambio hacia ${pendiente.nombre} sigue pendiente de autorización comercial por AWS.`)
         : (d.ocupado
           ? 'Selecciona un comprador para dejar la solicitud preparada; la reserva física sigue protegida.'
           : 'Selecciona un comprador o solicita un turno de invitado.');
@@ -240,35 +237,26 @@
   }
 
   confirmar.addEventListener('click', async () => {
-    const soloComercial = soloComercialHabilitado();
-    if (!disponible() || trabajando || !pendiente || !parada.checked
-        || (instantanea.ocupado && !soloComercial)) return;
+    if (!soloComercialHabilitado() || !disponible() || trabajando || !pendiente || !parada.checked) return;
     const solicitado = {...pendiente};
-    const advertencia = soloComercial
-      ? 'SOLO cambiará el propietario en RDS. ADMIN-DEMO43 permanecerá retenido y no se autoriza mover motores.'
-      : 'Solo continúa si la parada fue comprobada personalmente. La API puede rechazar el cambio si sigue protegido.';
+    const advertencia = 'SOLO cambiará el propietario en RDS. ADMIN-DEMO43 permanecerá retenido y no se autoriza mover motores.';
     if (!window.confirm(`¿Confirmar el traspaso comercial de EXC-ARMO-001 a ${solicitado.nombre}?\n\n${advertencia}`)) return;
     trabajando = true;
     actualizarControles();
     let resultado = '';
     try {
-      const respuesta = await api(
-        soloComercial ? '/admin/demo-fisica/traspaso-solo-comercial-bloqueado' : '/admin/demo-fisica/cambiar',
-        'POST',
-        soloComercial
-          ? {id_asignacion_esperada: Number(instantanea.actual.id_asignacion), id_usuario_destino: solicitado.id}
-          : {id_asignacion_esperada: Number(instantanea.actual.id_asignacion), id_usuario_destino: solicitado.id, confirmacion_parada: true}
-      );
-      if (soloComercial && (respuesta?.control_fisico_autorizado !== false || respuesta?.bloqueo_retenido !== true)) {
+      const respuesta = await api('/admin/demo-fisica/traspaso-solo-comercial-bloqueado', 'POST', {
+        id_asignacion_esperada: Number(instantanea.actual.id_asignacion),
+        id_usuario_destino: solicitado.id
+      });
+      if (respuesta?.control_fisico_autorizado !== false || respuesta?.bloqueo_retenido !== true) {
         throw new Error('Respuesta sin garantías de bloqueo; vuelve a consultar el estado de AWS/RDS.');
       }
       if (!respuesta?.asignado || !respuesta?.id_asignacion_nueva) {
         throw new Error('La API no confirmó una nueva asignación.');
       }
-      resultado = `Asignación #${respuesta.id_asignacion_nueva} guardada en RDS para ${solicitado.nombre}. `
-        + (soloComercial
-          ? 'Solo cambió la titularidad comercial; los motores NO están autorizados y el bloqueo ADMIN-DEMO43 permanece.'
-          : 'DETENER publicado no equivale a parada física confirmada; no conectes motores hasta completar la verificación.');
+      resultado = `Asignación #${respuesta.id_asignacion_nueva} registrada en RDS para ${solicitado.nombre}. `
+        + 'Solo cambió la titularidad comercial; no se autoriza el movimiento y el bloqueo ADMIN-DEMO43 permanece.';
       pendiente = null;
       parada.checked = false;
       seleccion.textContent = 'Ningún cambio pendiente.';

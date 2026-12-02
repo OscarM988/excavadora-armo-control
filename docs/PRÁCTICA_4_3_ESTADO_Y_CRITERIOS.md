@@ -50,6 +50,8 @@ El frontend reconoce de forma estricta la señal booleana `traspaso_solo_comerci
 
 Si el backend llega a ofrecerla, Administración solicita `POST /v43/admin/demo-fisica/traspaso-solo-comercial-bloqueado` con `id_asignacion_esperada` e `id_usuario_destino`. La respuesta debe indicar explícitamente `control_fisico_autorizado: false` y `bloqueo_retenido: true`. La interfaz no modifica el bloqueo ni envía comandos.
 
+**Guardia adicional del frontend:** el panel nunca utiliza ya el endpoint heredado `POST /admin/demo-fisica/cambiar`, ni siquiera si AWS indica que la reserva está libre. Solo puede confirmar un traspaso mediante la ruta **exclusivamente comercial** y su habilitación explícita. Esto no sustituye cerrar las rutas antiguas en FastAPI ni verificar la seguridad entre ambas API.
+
 **Estado al 2 de diciembre de 2026:** la señal y el endpoint se prepararon solamente en archivos de **staging en EC2**, sin desplegarlos ni activarlos. El frontend en GitHub Pages seguirá deshabilitando la transferencia cuando reporte `RESERVA ACTIVA`. No habilitar la variable `ARMO_43_TRASPASO_SOLO_COMERCIAL_ENABLED` sin comprobar los controles de los servicios 8000/8005 y el aislamiento físico. El firmware temporal STOP_ONLY no es el definitivo.
 
 ## Matriz P01–P17 para evidencia individual y cruzada
