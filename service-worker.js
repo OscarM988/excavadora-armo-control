@@ -10,10 +10,12 @@
  * La API AWS y el WebSocket no se interceptan.
  */
 
-const CACHE = "armoiot-v10-exhibicion-protegida";
+const CACHE = "armoiot-v15-admin-solicitud-segura";
 
 const ARCHIVOS = [
     "./css/armo-ajustes-v4.css",
+    "./css/armo-admin-cambio-v15.css",
+    "./assets/js/armo-admin-cambio-v15.js",
     "./assets/js/armo-demo-comprador-v4.js",
     "./css/armo-invitado-original-43.css",
     "./css/armo-invitado-control-v7.css",
@@ -98,7 +100,7 @@ self.addEventListener("activate", evento => {
                 Promise.all(
                     claves
                         .filter(clave =>
-                            clave.startsWith("armoiot-pwa-") &&
+                            (clave.startsWith("armoiot-pwa-") || clave.startsWith("armoiot-v")) &&
                             clave !== CACHE
                         )
                         .map(clave => caches.delete(clave))
