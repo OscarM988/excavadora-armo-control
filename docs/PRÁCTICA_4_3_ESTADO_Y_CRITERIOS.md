@@ -43,6 +43,15 @@ Documento de trabajo alineado con la actividad del Tecnológico Nacional de Méx
 - Un acuse WSS de que el ESP ordenó apagar sus salidas **no demuestra** parada mecánica. Debe verificarse un mecanismo independiente de parada y el control exclusivo antes de energizar motores.
 - Conservar código, base de datos, procedimientos e historial anteriores; hacer copia y revisar DDL antes de migraciones. No publicar secretos.
 
+
+## Traspaso solo comercial condicionado (pendiente de backend)
+
+El frontend reconoce de forma estricta la señal booleana `traspaso_solo_comercial_habilitado: true` en la **respuesta autenticada** de `GET /v43/admin/demo-fisica/estado`. Si falta, es falsa, hay invitado activo o no hay reserva activa, esta opción **NO** se habilita.
+
+Si el backend llega a ofrecerla, Administración solicita `POST /v43/admin/demo-fisica/traspaso-solo-comercial-bloqueado` con `id_asignacion_esperada` e `id_usuario_destino`. La respuesta debe indicar explícitamente `control_fisico_autorizado: false` y `bloqueo_retenido: true`. La interfaz no modifica el bloqueo ni envía comandos.
+
+**Estado al 2 de diciembre de 2026:** la señal y el endpoint se prepararon solamente en archivos de **staging en EC2**, sin desplegarlos ni activarlos. El frontend en GitHub Pages seguirá deshabilitando la transferencia cuando reporte `RESERVA ACTIVA`. No habilitar la variable `ARMO_43_TRASPASO_SOLO_COMERCIAL_ENABLED` sin comprobar los controles de los servicios 8000/8005 y el aislamiento físico. El firmware temporal STOP_ONLY no es el definitivo.
+
 ## Matriz P01–P17 para evidencia individual y cruzada
 
 **Estado inicial de esta matriz:** *Por documentar*. La mera presencia de una vista, código o prueba simulada no es una evidencia de funcionamiento extremo a extremo en AWS/RDS/ESP8266.
