@@ -174,8 +174,15 @@
     if(version!==sesion)throw new Error('Sesión cambiada');
     if(resultado.ejecutado===true){
       if(extras.includes(nombre)) window.dispatchEvent(new CustomEvent("armo:control-api-evento",{detail:{nombre,etapa:"ACEPTADO_POR_API"}}));
-      estadoFisico('ORDEN PUBLICADA POR AWS · SIN ACUSE FÍSICO','ok');
-      mostrar('AWS publicó '+nombre+' · Recepción del ESP8266 no confirmada');
+      // El ACK confirma la recepción del firmware, no el estado eléctrico del motor.
+      const acuse = resultado.acuse_esp8266 === true || resultado.resultado?.acuse_esp8266 === true;
+      if(acuse){
+        estadoFisico('ACK DEL ESP8266 RECIBIDO · SIN CONFIRMACIÓN ELÉCTRICA','ok');
+        mostrar('AWS envió '+nombre+' · ACK del ESP8266 confirmado');
+      } else {
+        estadoFisico('ORDEN ACEPTADA POR AWS · SIN ACK DEL ESP8266');
+        mostrar('AWS aceptó '+nombre+' · ACK del ESP8266 no confirmado');
+      }
     } else {
       estadoFisico('CONTROL FÍSICO DESHABILITADO EN AWS','error');
       mostrar(resultado.motivo || ('AWS validó '+nombre+' · Sin movimiento físico'));
