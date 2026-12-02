@@ -1130,7 +1130,7 @@
     const metodo = String(opciones.method || 'GET').toUpperCase();
     const permitido =
       (metodo === 'GET' && (ruta === '/admin/demo-fisica/estado' || ruta === '/admin/unidades')) ||
-      (metodo === 'POST' && (ruta === '/admin/demo-fisica/cambiar' || ruta === '/admin/demo-fisica/traspaso-solo-comercial-bloqueado')) ||
+      (metodo === 'POST' && ruta === '/admin/demo-fisica/traspaso-solo-comercial-bloqueado') ||
       (metodo === 'POST' && /^\/admin\/exhibicion\/unidades\/[1-9]\d*\/(autorizar|revocar)$/.test(ruta));
     if (!permitido) return Promise.reject(new Error('Ruta administrativa no permitida.'));
     return solicitar(ruta, {method:metodo, body:opciones.body});
