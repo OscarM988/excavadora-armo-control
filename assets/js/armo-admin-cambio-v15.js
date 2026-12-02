@@ -112,7 +112,8 @@
     const destino3 = buscarCompradorPorNombre('Comprador3');
     restaurar.disabled = trabajando || !valido || !destino3 || actualId === Number(destino3.id_usuario);
     parada.disabled = trabajando || !valido || !pendiente || espera;
-    invitar.disabled = trabajando || !estadoConfiable();
+    // Reflejar la reserva real también en el botón; el backend valida de nuevo.
+    invitar.disabled = trabajando || !estadoConfiable() || instantanea.ocupado;
     revocar.disabled = trabajando || !estadoConfiable() || !instantanea?.invitado_activo;
   }
 
