@@ -1194,36 +1194,39 @@
     iniciar();
   }
 
-// ARMO_EXHIBICION_FISICA_V10
-// Este modulo se INYECTA dentro del cierre de admin-integracion.js (acceso a solicitar/token).
-// No contiene claves ni tokens fijos y no almacena el codigo de invitacion.
+// Acceso único a Invitados: no crear otro botón que autorice directamente en AWS.
+// La pantalla de Asignaciones muestra el estado de reserva antes de abrir el diálogo.
 (() => {
-  const raiz=document.getElementById('demos');
-  if(!raiz)return;
-  const panel=document.createElement('section');
-  panel.id='armo-admin-fisico-v10';
-  panel.style.cssText='margin:1rem 0;padding:1rem;border:1px solid #a0aab8;border-radius:12px;';
-  const titulo=document.createElement('h3');titulo.textContent='Exhibición física supervisada';
-  const descripcion=document.createElement('p');descripcion.textContent='Solo unidades disponibles sin comprador activo, con ESP8266 y parada verificados. Código de un solo uso durante 5 minutos.';
-  const numero=document.createElement('input');numero.type='number';numero.min='1';numero.placeholder='ID del vehículo de exhibición';numero.setAttribute('aria-label','ID del vehículo');
-  const autorizar=document.createElement('button');autorizar.type='button';autorizar.textContent='AUTORIZAR EXHIBICIÓN';
-  const revocar=document.createElement('button');revocar.type='button';revocar.textContent='REVOCAR Y DETENER';
-  const estado=document.createElement('p');estado.setAttribute('role','status');estado.textContent='Deshabilitado hasta que el servidor y ESP8266 sean verificados.';
-  autorizar.addEventListener('click',async()=>{
-    const id=Number(numero.value);if(!Number.isSafeInteger(id)||id<=0)return;
-    estado.textContent='Solicitando autorización segura...';
-    try {const d=await solicitar(`/admin/exhibicion/unidades/${id}/autorizar`,{method:'POST'});
-      estado.textContent='Código temporal (se muestra una sola vez; entregar en persona): '+d.codigo_autorizacion+' · Caduca en 5 minutos.';
-    }catch(e){estado.textContent=e.message;}
+  const raiz = document.getElementById('demos');
+  if (!raiz || document.getElementById('armo-admin-fisico-v10')) return;
+  const panel = document.createElement('section');
+  panel.id = 'armo-admin-fisico-v10';
+  panel.style.cssText = 'margin:1rem 0;padding:1rem;border:1px solid #a0aab8;border-radius:12px;';
+  const titulo = document.createElement('h3');
+  titulo.textContent = 'Exhibición física supervisada';
+  const descripcion = document.createElement('p');
+  descripcion.textContent = 'La sesión de un invitado se autoriza desde Asignaciones, solo para unidades de exhibición y si el servidor comprueba la reserva exclusiva y la parada segura. No sustituye el permiso de un comprador.';
+  const irAsignaciones = document.createElement('button');
+  irAsignaciones.type = 'button';
+  irAsignaciones.textContent = 'Ir a Asignaciones / Invitados';
+  const estado = document.createElement('p');
+  estado.setAttribute('role', 'status');
+  estado.textContent = 'Consulta el estado real de la unidad antes de solicitar un turno.';
+  irAsignaciones.addEventListener('click', () => {
+    const boton = document.querySelector('[data-vista="asignaciones"]');
+    if (!boton) {
+      estado.textContent = 'No se encontró la navegación a Asignaciones.';
+      return;
+    }
+    boton.click();
+    const actualizar = document.getElementById('armo-cambio-recargar');
+    if (actualizar && !actualizar.disabled) actualizar.click();
+    const invitado = document.getElementById('armo-cambio-invitar');
+    if (invitado) invitado.focus();
+    estado.textContent = 'En Asignaciones, revisa la reserva y utiliza «Seleccionar invitado / generar código».';
   });
-  revocar.addEventListener('click',async()=>{
-    const id=Number(numero.value);if(!Number.isSafeInteger(id)||id<=0)return;
-    try {const d=await solicitar(`/admin/exhibicion/unidades/${id}/revocar`,{method:'POST'});
-      estado.textContent='Sesión revocada; DETENER solicitado al dispositivo.';
-    }catch(e){estado.textContent=e.message;}
-  });
-  panel.append(titulo,descripcion,numero,autorizar,revocar,estado);raiz.prepend(panel);
+  panel.append(titulo, descripcion, irAsignaciones, estado);
+  raiz.prepend(panel);
 })();
-
 
 })();
