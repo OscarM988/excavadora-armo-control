@@ -4,15 +4,22 @@
  * No persiste codigos ni credenciales; todas las autorizaciones se validan en AWS.
  */
 (() => {
-  const API = 'https://vehiculo-iot.duckdns.org/v43';
-
-
   async function solicitar(ruta, body) {
     const puente = window.armoAdminDemoApiV142;
     if (typeof puente !== 'function') {
       throw new Error('No se cargo el enlace con Administracion. Actualiza la pagina.');
     }
     return puente(ruta, {method:'POST', body:body ?? {}});
+  }
+
+  async function consultar(ruta) {
+    const puente = window.armoAdminDemoApiV142;
+    if (typeof puente !== 'function') throw new Error('No se cargó la sesión administrativa.');
+    return puente(ruta, {method:'GET'});
+  }
+
+  function normalizarEstado(valor) {
+    return String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
   }
 
   function preparar() {
@@ -36,12 +43,12 @@
     panel.style.cssText = 'background:#15243a;color:#f1f5f9;max-width:490px;width:100%;padding:23px;border:1px solid #748299;border-radius:13px;box-shadow:0 22px 55px #0008';
     panel.innerHTML = `
       <h3 id="armo-turnos-titulo" style="margin:0 0 9px">Invitado · turno físico supervisado</h3>
-      <p style="margin:8px 0 16px;font-size:.92rem">La asignación del comprador se conserva. El invitado recibe un turno de hasta 60 s; durante ese turno el comprador no puede mover la grúa mediante Control 4.3.</p>
+      <p style="margin:8px 0 16px;font-size:.92rem">Solo una unidad comercialmente habilitada como EXHIBICIÓN puede recibir un invitado. Una unidad vendida/asignada no puede prestarse mediante este código. La sesión temporal requiere exclusividad y autorización del servidor.</p>
       <label for="armo-turnos-unidad" style="display:block;margin-bottom:5px">ID de unidad física</label>
       <input id="armo-turnos-unidad" type="number" min="1" step="1" value="1" style="width:100%;padding:9px;margin-bottom:12px;border-radius:5px">
       <label style="display:flex;gap:9px;align-items:flex-start;font-size:.88rem;margin:0 0 15px">
         <input id="armo-turnos-consent" type="checkbox" style="margin-top:4px">
-        <span>Confirmo autorización presencial del titular y que la zona de movimiento está despejada. Para unidades asignadas, esta confirmación es obligatoria.</span>
+        <span>Confirmo supervisión presencial y zona despejada. Esta casilla no cambia el estado comercial, no retira bloqueos y no confirma una parada física.</span>
       </label>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">
         <button id="armo-turnos-generar" type="button">Generar código</button>
@@ -81,6 +88,24 @@
       status.textContent = 'Solicitando autorización a AWS...';
       try {
         const id = obtenerId();
+        if (!$('armo-turnos-consent').checked) {
+          throw Error('Confirma primero las condiciones de supervisión. Esto no sustituye la autorización del servidor.');
+        }
+        // Verificación preventiva de la unidad REAL consultada a RDS mediante FastAPI.
+        // El backend debe repetir esta validación de forma transaccional al autorizar.
+        const unidades = await consultar('/admin/unidades');
+        if (!Array.isArray(unidades)) throw Error('No se pudo verificar el inventario comercial. No se generó código.');
+        const unidad = unidades.find(u => Number(u.id_vehiculo) === id);
+        if (!unidad) throw Error('La unidad no figura en el inventario comercial.');
+        if (normalizarEstado(unidad.estado_comercial) !== 'exhibicion') {
+          throw Error('La unidad no está marcada como EXHIBICIÓN en RDS. No se puede prestar una unidad vendida/asignada ni una disponible sin habilitación de exhibición.');
+        }
+        if (id === 1) {
+          const estadoFisico = await consultar('/admin/demo-fisica/estado');
+          if (!estadoFisico || estadoFisico.ocupado !== false) {
+            throw Error('La unidad 1 tiene una reserva activa o su disponibilidad no pudo confirmarse. ADMIN-DEMO43 no se elimina aquí.');
+          }
+        }
         const r = await solicitar(`/admin/exhibicion/unidades/${id}/autorizar`, {
           consentimiento_titular: $('armo-turnos-consent').checked
         });
