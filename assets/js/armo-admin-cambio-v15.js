@@ -85,6 +85,12 @@
     return autorizado && Boolean(instantanea && instantanea.actual);
   }
 
+  function buscarCompradorPorNombre(nombre) {
+    const normalizar = valor => String(valor ?? '').normalize('NFKC').trim().replace(/\s+/g, '').toLowerCase();
+    const compradores = Array.isArray(instantanea?.compradores) ? instantanea.compradores : [];
+    return compradores.find(c => normalizar(c.nombre) === normalizar(nombre)) || null;
+  }
+
   function actualizarControles() {
     solicitud.hidden = !pendiente;
     const valido = disponible();
@@ -99,8 +105,8 @@
     const espera = Boolean(instantanea?.ocupado);
     confirmar.disabled = trabajando || !valido || !pendiente || espera || !parada.checked;
     cancelar.disabled = trabajando || !pendiente;
-    const existe3 = Boolean(instantanea?.compradores?.some(c => Number(c.id_usuario) === 4));
-    restaurar.disabled = trabajando || !valido || !existe3 || actualId === 4;
+    const destino3 = buscarCompradorPorNombre('Comprador3');
+    restaurar.disabled = trabajando || !valido || !destino3 || actualId === Number(destino3.id_usuario);
     parada.disabled = trabajando || !valido || !pendiente || espera;
     invitar.disabled = trabajando || !valido;
     revocar.disabled = trabajando || !valido || !instantanea?.invitado_activo;
@@ -239,7 +245,7 @@
   });
 
   restaurar.addEventListener('click', () => {
-    const usuario = instantanea?.compradores?.find(c => Number(c.id_usuario) === 4);
+    const usuario = buscarCompradorPorNombre('Comprador3');
     if (usuario) establecerPendiente(usuario.id_usuario, usuario.nombre);
   });
 
