@@ -10,7 +10,7 @@
  * La API AWS y el WebSocket no se interceptan.
  */
 
-const CACHE = "armoiot-v18-comercial-condicionado";
+const CACHE = "armoiot-v19-solo-comercial";
 
 const ARCHIVOS = [
     "./css/armo-ajustes-v4.css",
