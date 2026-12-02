@@ -81,6 +81,13 @@
     return puente(path, {method, body});
   }
 
+  // Solo comunica al diálogo de invitado un estado de interfaz; nunca autoriza físicamente.
+  function publicarReserva(verificada, ocupada = true) {
+    window.dispatchEvent(new CustomEvent('armo:reserva-v15', {
+      detail: {verificada: Boolean(verificada), ocupada: Boolean(ocupada)}
+    }));
+  }
+
   function estadoConfiable() {
     return autorizado && Boolean(instantanea && typeof instantanea.ocupado === 'boolean' && Array.isArray(instantanea.compradores));
   }
@@ -157,12 +164,14 @@
     trabajando = true;
     actualizarControles();
     estado.textContent = 'Consultando la asignación real en AWS/RDS…';
+    publicarReserva(false);
     try {
       const d = await api('/admin/demo-fisica/estado');
       if (!d || typeof d.ocupado !== 'boolean' || !Array.isArray(d.compradores)) {
         throw new Error('La API devolvió un estado incompleto.');
       }
       instantanea = d;
+      publicarReserva(true, d.ocupado);
       actual.textContent = d.actual
         ? `Titular actual: ${d.actual.comprador} (${d.actual.correo}). Asignación #${d.actual.id_asignacion}.`
         : 'Unidad sin comprador asignado según esta consulta. El backend debe confirmar que sea de exhibición.';
@@ -197,6 +206,7 @@
           : 'Selecciona un comprador o solicita un turno de invitado.');
     } catch (error) {
       instantanea = null;
+      publicarReserva(false);
       lista.replaceChildren();
       actual.textContent = 'No se pudo consultar la asignación.';
       bloqueo.textContent = 'No se pudo verificar la reserva: operación bloqueada.';
@@ -303,6 +313,7 @@
       cargar();
     } else {
       instantanea = null;
+      publicarReserva(false);
       pendiente = null;
       parada.checked = false;
       lista.replaceChildren();
