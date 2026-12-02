@@ -1129,7 +1129,7 @@
   window.armoAdminDemoApiV142 = function(ruta, opciones = {}) {
     const metodo = String(opciones.method || 'GET').toUpperCase();
     const permitido =
-      (metodo === 'GET' && ruta === '/admin/demo-fisica/estado') ||
+      (metodo === 'GET' && (ruta === '/admin/demo-fisica/estado' || ruta === '/admin/unidades')) ||
       (metodo === 'POST' && ruta === '/admin/demo-fisica/cambiar') ||
       (metodo === 'POST' && /^\/admin\/exhibicion\/unidades\/[1-9]\d*\/(autorizar|revocar)$/.test(ruta));
     if (!permitido) return Promise.reject(new Error('Ruta administrativa no permitida.'));
