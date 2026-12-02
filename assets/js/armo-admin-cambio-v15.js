@@ -81,8 +81,12 @@
     return puente(path, {method, body});
   }
 
+  function estadoConfiable() {
+    return autorizado && Boolean(instantanea && typeof instantanea.ocupado === 'boolean' && Array.isArray(instantanea.compradores));
+  }
+
   function disponible() {
-    return autorizado && Boolean(instantanea && instantanea.actual);
+    return estadoConfiable() && Boolean(instantanea.actual);
   }
 
   function buscarCompradorPorNombre(nombre) {
@@ -108,8 +112,8 @@
     const destino3 = buscarCompradorPorNombre('Comprador3');
     restaurar.disabled = trabajando || !valido || !destino3 || actualId === Number(destino3.id_usuario);
     parada.disabled = trabajando || !valido || !pendiente || espera;
-    invitar.disabled = trabajando || !valido;
-    revocar.disabled = trabajando || !valido || !instantanea?.invitado_activo;
+    invitar.disabled = trabajando || !estadoConfiable();
+    revocar.disabled = trabajando || !estadoConfiable() || !instantanea?.invitado_activo;
   }
 
   function establecerPendiente(id, nombre) {
@@ -154,12 +158,13 @@
     estado.textContent = 'Consultando la asignación real en AWS/RDS…';
     try {
       const d = await api('/admin/demo-fisica/estado');
-      if (!d || !d.actual || !Array.isArray(d.compradores)) {
+      if (!d || typeof d.ocupado !== 'boolean' || !Array.isArray(d.compradores)) {
         throw new Error('La API devolvió un estado incompleto.');
       }
       instantanea = d;
-      actual.textContent = `Titular actual: ${d.actual.comprador} (${d.actual.correo}). `
-        + `Asignación #${d.actual.id_asignacion}.`;
+      actual.textContent = d.actual
+        ? `Titular actual: ${d.actual.comprador} (${d.actual.correo}). Asignación #${d.actual.id_asignacion}.`
+        : 'Unidad sin comprador asignado según esta consulta. El backend debe confirmar que sea de exhibición.';
       const tipo = (typeof d.tipo_bloqueo === 'string' && d.tipo_bloqueo)
         ? ` (${d.tipo_bloqueo})` : '';
       bloqueo.textContent = d.ocupado
@@ -176,7 +181,7 @@
       construirCompradores();
       if (pendiente) {
         const cliente = d.compradores.find(c => Number(c.id_usuario) === pendiente.id);
-        if (!cliente || Number(d.actual.id_usuario) === pendiente.id) {
+        if (!cliente || !d.actual || Number(d.actual.id_usuario) === pendiente.id) {
           pendiente = null;
           parada.checked = false;
           seleccion.textContent = 'Ningún cambio pendiente.';
@@ -253,7 +258,7 @@
   consultar.addEventListener('click', cargar);
 
   invitar.addEventListener('click', () => {
-    if (!disponible() || trabajando) return;
+    if (!estadoConfiable() || trabajando) return;
     if (instantanea.ocupado) {
       invitadoEstado.textContent = 'Solicitud de invitado pendiente: existe una reserva activa. '
         + 'No se generará código mientras el backend no confirme disponibilidad. '
@@ -270,7 +275,7 @@
   });
 
   revocar.addEventListener('click', async () => {
-    if (!disponible() || trabajando || !instantanea.invitado_activo) return;
+    if (!estadoConfiable() || trabajando || !instantanea.invitado_activo) return;
     if (!window.confirm('¿Revocar el invitado y solicitar DETENER?\n\n'
       + 'La publicación de DETENER no prueba que los motores se hayan detenido.')) return;
     trabajando = true;
