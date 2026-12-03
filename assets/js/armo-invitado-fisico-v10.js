@@ -7,13 +7,12 @@
  */
 (() => {
   const API = 'https://vehiculo-iot.duckdns.org/v43';
-  const compartido = window.ARMOControlUnico43;
-  // Sin modulo comun no se habilita la sesion fisica; la demo virtual sigue aislada.
-  if (!compartido) return;
-  const CODIGOS = compartido.codigos;
+  const CODIGOS = {
+    joystick: {arriba:1, abajo:2, izquierda:3, derecha:4},
+    joystickBrazo: {arriba:10, abajo:9, izquierda:11, derecha:12}
+  };
   let token = null;
   let caduca = 0;
-  let codigosPermitidos = new Set();
   let pendiente = Promise.resolve();
   let generacionParada = 0;
   let puntero = null;
@@ -62,14 +61,12 @@
 
   function bloquear(razon) {
     token=null; caduca=0; puntero=null; zonaActiva=null; ultimoCodigo=0;
-    codigosPermitidos.clear();
     finalizar.disabled=true; activar.disabled=false; codigo.disabled=false;
     habilitarExtrasFisicosV11(false);
     if (botonDetenerFisico) botonDetenerFisico.disabled = true;
     if (timer) { clearInterval(timer); timer=null; }
     reloj.textContent='Sin sesión';
     if (razon) aviso(razon);
-    anunciarEstadoFisicoV15();
   }
 
 
@@ -120,20 +117,10 @@
     try {
       const d=await api('/invitado/exhibicion/sesiones', {codigo_autorizacion:codigo.value.trim()});
       if (!d.control_fisico || !d.token_sesion) throw Error('El servidor no autorizó control físico');
-      // El servidor define permisos de sesion; nunca habilitar DEMO por una lista fija del cliente.
-      const recibidos=Array.isArray(d.comandos_permitidos) ? d.comandos_permitidos : [];
-      const permitidos=new Set(recibidos.map(Number).filter(n => Number.isInteger(n) && n > 0));
-      if (!permitidos.has(13)) {
-        // Fail closed: revocar inmediatamente cualquier token sin DETENER autorizado.
-        try { await api('/invitado/exhibicion/sesiones/finalizar', {}, d.token_sesion); } catch (_) {}
-        throw Error('Sesion sin permiso DETENER (13); control fisico bloqueado');
-      }
-      codigosPermitidos=permitidos;
       token=d.token_sesion; caduca=Date.now()+Math.min(60,Number(d.duracion_segundos)||60)*1000;
       codigo.value=''; codigo.disabled=true; finalizar.disabled=false;
       habilitarExtrasFisicosV11(true);
       if (botonDetenerFisico) botonDetenerFisico.disabled = false;
-      anunciarEstadoFisicoV15();
       aviso(`Unidad ${d.id_vehiculo} autorizada. Usa los joysticks del panel; pulsos de hasta 500 ms. DETENER siempre prioritario.`);
       timer=setInterval(()=>{
         const seg=Math.max(0,Math.ceil((caduca-Date.now())/1000));
@@ -198,7 +185,6 @@
 
     pendiente = pendiente.catch(() => {}).then(async () => {
       if (!activo() || token !== t || generacion !== generacionParada) return;
-      if (!codigosPermitidos.has(codigoExtra)) { aviso('Extra no permitido para este turno'); return; }
 
       try {
         const respuesta = await api(
@@ -289,7 +275,7 @@
     if(salida)salida.textContent='NEUTRAL · EXHIBICIÓN FÍSICA';
   }
   function mover(code) {
-    if (!activo() || !code || !codigosPermitidos.has(code)) return;
+    if (!activo() || !code) return;
     const ahora=Date.now();
     if (code===ultimoCodigo && ahora-ultimoEnvio<650) return;
     ultimoCodigo=code;ultimoEnvio=ahora;
@@ -387,144 +373,6 @@
       keepalive: true,
       cache: 'no-store'
     }).catch(() => {});
-  });
-
-
-  // ARMO-DEMO-FISICA-V14
-  // Se añade dentro del controlador físico V10 para REUTILIZAR su token en
-  // memoria, su API autorizada y los mecanismos de DETENER ya existentes.
-  // No conecta con la API original sin autenticación.
-  let demoFisicaEnCursoV14 = false;
-  let demoFisicaCanceladaV14 = false;
-  // Unico recorrido DEMO compartido con el comprador; distinto token/endpoint
-  // por cada rol, comprobados en FastAPI antes de publicar movimientos.
-  const demoFisicaPasosV14 = compartido.pasosDemo;
-  const exDemoV14 = document.getElementById('btnEjecutarDemo');
-  const exCancelDemoV14 = document.getElementById('btnCancelarDemo');
-  const demoOriginalV14 = exDemoV14;
-  const cancelarOriginalV14 = exCancelDemoV14;
-  function demoFisicaPermitidaV15() {
-    return codigosPermitidos.has(13) &&
-      demoFisicaPasosV14.every(paso => codigosPermitidos.has(paso.codigo));
-  }
-  function anunciarEstadoFisicoV15() {
-    window.dispatchEvent(new CustomEvent('armo:invitado-modo-fisico', {
-      detail:{activo:activo(),demoEnCurso:demoFisicaEnCursoV14, demoDisponible:demoFisicaPermitidaV15()}
-    }));
-  }
-  let demoUltimoEstadoV14 = false;
-  const refrescarDemoV14 = () => {
-    const autorizada = activo();
-    const puedeDemo = autorizada && demoFisicaPermitidaV15();
-    // Son los MISMOS botones de DEMO principal; no crear controles alternativos.
-    // Sin sesion fisica NO tocar los disabled: los gobierna la DEMO virtual.
-    if (autorizada) {
-      if (exDemoV14) exDemoV14.disabled = !puedeDemo || demoFisicaEnCursoV14;
-      const demoExtra = document.querySelectorAll('.extras-mini-grid .btn-extra-mini')[3];
-      if (demoExtra) demoExtra.disabled = !puedeDemo || demoFisicaEnCursoV14;
-      if (exCancelDemoV14) exCancelDemoV14.disabled = !demoFisicaEnCursoV14;
-    }
-    if (autorizada !== demoUltimoEstadoV14) {
-      if (demoOriginalV14) demoOriginalV14.textContent = autorizada ? 'EJECUTAR DEMO PROGRAMADA' : 'Ejecutar DEMO virtual';
-      if (cancelarOriginalV14) cancelarOriginalV14.textContent = autorizada ? 'CANCELAR DEMO' : 'Cancelar DEMO virtual';
-    }
-    demoUltimoEstadoV14 = autorizada;
-  };
-  setInterval(refrescarDemoV14, 300);
-  refrescarDemoV14();
-
-  function solicitarCancelacionV14() {
-    if (!demoFisicaEnCursoV14) return;
-    demoFisicaCanceladaV14 = true;
-    aviso('Cancelando DEMO física. DETENER solicitado; comprobar parada real.');
-    const actual = token;
-    if (actual) void detener(actual); // Prioridad de parada; también se repetirá al concluir el pulso.
-  }
-
-  async function ejecutarDemoFisicaV14() {
-    if (!activo() || demoFisicaEnCursoV14) return;
-    if (!demoFisicaPermitidaV15()) { aviso('DEMO no autorizada: faltan comandos permitidos'); return; }
-    if (puntero !== null) { aviso('Suelta los joysticks antes de la DEMO.'); return; }
-    const t = token;
-    const g = generacionParada;
-    // Cada orden dispone de su propia reserva y parada V12.
-    demoFisicaEnCursoV14 = true;
-    demoFisicaCanceladaV14 = false;
-    refrescarDemoV14();
-    anunciarEstadoFisicoV15();
-    try {
-      await pendiente.catch(() => {});
-      for (const [indice, paso] of demoFisicaPasosV14.entries()) {
-        if (!activo() || token !== t || g !== generacionParada || demoFisicaCanceladaV14) {
-          throw Error('DEMO cancelada o sesión finalizada');
-        }
-        if (Date.now() + 4000 > caduca) throw Error('Queda poco tiempo de sesión para continuar la DEMO');
-        aviso(`DEMO física ${indice+1}/${demoFisicaPasosV14.length}: ${paso.nombre} (${paso.ms} ms).`);
-        const r = await api('/invitado/exhibicion/sesiones/comandos', {
-          codigo_comando:paso.codigo,duracion_ms:paso.ms
-        },t);
-        if (!r || r.publicado !== true) throw Error('AWS no confirmó la publicación del comando');
-        // El backend envía DETENER después de cada pulso; el margen evita
-        // la reserva de un segundo y el solapamiento de comandos.
-        await new Promise(resolve => setTimeout(resolve, 1450));
-      }
-      aviso('DEMO finalizada: órdenes publicadas, sin acuse eléctrico del ESP8266.');
-    } catch (err) {
-      aviso('DEMO interrumpida: ' + err.message + '. Verifica la parada física.');
-    } finally {
-      // La parada se solicita aunque falle un paso, expire el turno o
-      // el usuario cancele. Ningún comando posterior puede iniciarse.
-      demoFisicaCanceladaV14 = true;
-      if (t && token === t) await detener(t);
-      demoFisicaEnCursoV14 = false;
-      refrescarDemoV14();
-      anunciarEstadoFisicoV15();
-    }
-  }
-
-  // La captura de click en window (abajo) reutiliza los botones existentes.
-  // No asociar otro handler a los mismos botones: evita una DEMO duplicada.
-
-  // Captura en window ANTES del controlador virtual de document.
-  // Un invitado sin autorización conserva la DEMO virtual existente.
-  window.addEventListener('click', e => {
-    if (!(e.target instanceof Element)) return;
-    const objetivo = e.target.closest('button');
-    if (!objetivo) return;
-    const esDemoOriginal = objetivo.id === 'btnEjecutarDemo';
-    const esCancelarOriginal = objetivo.id === 'btnCancelarDemo';
-    const esBotonExtra = objetivo.matches('.extras-mini-grid .btn-extra-mini');
-    const esExtraDemo = esBotonExtra &&
-      Array.from(document.querySelectorAll('.extras-mini-grid .btn-extra-mini')).indexOf(objetivo) === 3;
-
-    if (demoFisicaEnCursoV14 && (objetivo.id === 'btnDetener' || objetivo.id === 'armo-ex-v10-finalizar')) {
-      demoFisicaCanceladaV14 = true;
-      // El manejador físico original publica DETENER o finaliza la sesión.
-      return;
-    }
-    if (demoFisicaEnCursoV14 && esBotonExtra) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      aviso('DEMO en curso. Pulsa CANCELAR DEMO / DETENER para interrumpirla.');
-      return;
-    }
-    if ((esDemoOriginal || esExtraDemo) && activo()) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      void ejecutarDemoFisicaV14();
-      return;
-    }
-    if (esCancelarOriginal && demoFisicaEnCursoV14) {
-      e.preventDefault();e.stopImmediatePropagation();solicitarCancelacionV14();
-    }
-  }, true);
-  window.addEventListener('pointerdown', e => {
-    if (!demoFisicaEnCursoV14 || !(e.target instanceof Element)) return;
-    if (e.target.closest('#joystick,#joystickBrazo')) {
-      e.preventDefault();e.stopImmediatePropagation();
-    }
-  }, true);
-  window.addEventListener('pagehide', () => { demoFisicaCanceladaV14 = true; });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) demoFisicaCanceladaV14 = true;
   });
 
 })();

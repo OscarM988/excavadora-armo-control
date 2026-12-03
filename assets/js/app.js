@@ -315,7 +315,7 @@ function configurarNavegacion() {
     const leyenda = document.createElement("span");
 
     leyenda.textContent =
-        "SIMULACIÓN LOCAL · REST del comprador independiente";
+        "CONTROL REST · Deshabilitado";
 
     leyenda.id = "leyendaControl";
 
@@ -477,24 +477,22 @@ function pintarControles() {
 
     const leyenda = $("leyendaControl");
 
-    // El control del comprador V18 usa su propio REST y tiene prioridad
-    // sobre el panel legado de simulación. Nunca sobrescribir sus estados.
-    if (!window.ARMOControlVoz) {
-        if (leyenda) {
-            leyenda.textContent = armado
-                ? "SIMULACIÓN LEGADA · Activa"
-                : "SIMULACIÓN LOCAL · No indica el estado REST del comprador";
-        }
-        if (UI.seguridad) {
-            UI.seguridad.textContent = armado
-                ? "Simulación heredada activa; el control del comprador V18 es independiente."
-                : "Simulación heredada inactiva; la autorización V18 se valida en AWS.";
-        }
-        if (controlAviso) {
-            controlAviso.textContent = armado
-                ? "Simulación heredada activa"
-                : "Simulación local · REST del comprador independiente";
-        }
+    if (leyenda) {
+        leyenda.textContent = armado
+            ? "CONTROL REST · Habilitado"
+            : "CONTROL REST · Deshabilitado";
+    }
+
+    if (UI.seguridad) {
+        UI.seguridad.textContent = armado
+            ? "Control REST habilitado para pruebas, sin conexión física del ESP8266."
+            : "MODO SEGURO. Controles REST deshabilitados hasta activación manual.";
+    }
+
+    if (controlAviso) {
+        controlAviso.textContent = armado
+            ? "Control REST activo · SIN ESP8266"
+            : "Modo seguro · Sin órdenes REST";
     }
 }
 

@@ -23,9 +23,6 @@
   let pausaMovimiento = null;
   let timersDemo = [];
   let demoEnCurso = false;
-  let fisicoAutorizadoV15 = false;
-  let demoFisicaV15 = false;
-  let demoPermitidaV15 = false;
   let movimientoActual = 'DETENER';
   let historial = [];
   let vistaActual = 'control';
@@ -207,17 +204,17 @@
   }
 
   function actualizarBotones() {
-    const habilitado = activa() && !fisicoAutorizadoV15;
+    const habilitado = activa();
     for (const e of extras) e.disabled = !habilitado;
     vozBoton.disabled = !habilitado || demoEnCurso;
     vozParar.disabled = !habilitado;
     if (detener) detener.disabled = !habilitado;
-    iniciar.disabled = activa() || fisicoAutorizadoV15;
+    iniciar.disabled = habilitado;
     terminar.disabled = !habilitado;
-    if (demoOriginal) demoOriginal.disabled = fisicoAutorizadoV15 ? (!demoPermitidaV15 || demoFisicaV15) : (!habilitado || demoEnCurso);
-    if (cancelarOriginal) cancelarOriginal.disabled = fisicoAutorizadoV15 ? !demoFisicaV15 : !demoEnCurso;
+    if (demoOriginal) demoOriginal.disabled = !habilitado || demoEnCurso;
+    if (cancelarOriginal) cancelarOriginal.disabled = !demoEnCurso;
     elegirDemo.disabled = !habilitado || demoEnCurso;
-    tiempo.textContent = fisicoAutorizadoV15 ? 'Control fisico con codigo temporal' : (habilitado ? `${Math.max(0,Math.ceil((limite-Date.now())/1000))} s restantes` : 'Sin sesión virtual');
+    tiempo.textContent = habilitado ? `${Math.max(0,Math.ceil((limite-Date.now())/1000))} s restantes` : 'Sin sesión activa';
   }
 
   function mostrarUltimo(nombre, fecha, origen) {
@@ -284,7 +281,6 @@
     actualizarBotones();
   }
   function comenzar() {
-    if (fisicoAutorizadoV15) return;
     finalizar('Preparando demostración');
     historial=[]; movimientoActual='DETENER'; limite=Date.now()+DURACION;
     registrar('DETENER','INICIO DE SESIÓN VIRTUAL');
@@ -303,7 +299,7 @@
     pausaMovimiento = setTimeout(()=>{pausaMovimiento=null;detenerVirtual('PARO AUTOMÁTICO VIRTUAL');},700);
   }
   function demoAutomatica() {
-    if (fisicoAutorizadoV15 || !activa() || demoEnCurso) return;
+    if (!activa() || demoEnCurso) return;
     limpiarDemo(); detenerVirtual(); demoEnCurso=true;
     const secuencias = {
       recorrido:['AVANZAR','DETENER','GIRAR_IZQUIERDA','DETENER','EXCAVAR','DETENER','DESCARGAR_PALA','DETENER'],
@@ -453,16 +449,6 @@
     actualizarBotones();vozEstado.textContent='DETENER · Simulación virtual';
   });
 
-  // Invitado virtual y fisico comparten botones, pero NUNCA sesiones simultaneas.
-  window.addEventListener('armo:invitado-modo-fisico',evento=>{
-    const estado = evento.detail || {};
-    const entrante = estado.activo === true;
-    if (entrante && !fisicoAutorizadoV15) finalizar('Sesión virtual finalizada: entrando a control fisico');
-    fisicoAutorizadoV15 = entrante;
-    demoFisicaV15 = estado.demoEnCurso === true;
-    demoPermitidaV15 = estado.demoDisponible === true;
-    actualizarBotones();
-  });
   iniciar.addEventListener('click',comenzar);
   terminar.addEventListener('click',()=>finalizar('Sesión finalizada por invitado'));
   document.addEventListener('visibilitychange',()=>{if(document.hidden){try{vozAbierta?.abort();}catch(_){}limpiarDemo();detenerVirtual();}});
