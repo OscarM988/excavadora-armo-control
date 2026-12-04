@@ -10,7 +10,7 @@
  * La API AWS y el WebSocket no se interceptan.
  */
 
-const CACHE = "armoiot-v19-solo-comercial";
+const CACHE = "armoiot-v20-detener-comprador-revision";
 
 const ARCHIVOS = [
     "./css/armo-ajustes-v4.css",
@@ -63,6 +63,7 @@ const ARCHIVOS = [
     "./assets/js/control-service.js",
     "./assets/js/control-voz-local.js",
     "./assets/js/control-remoto-comprador.js",
+    "./assets/js/armo-detener-logico-comprador-v1.js",
     "./assets/js/creditos-diseno-43.js",
     "./assets/js/estado-extras.js",
     "./assets/js/estado-extras-v8.js",
