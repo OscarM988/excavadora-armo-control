@@ -55,6 +55,42 @@
   for (const el of [correo,clave,ingresar,cerrarForm]) el.style.cssText='display:block;box-sizing:border-box;width:100%;margin:4px 0;padding:6px;border-radius:4px;font-size:12px';
   formulario.append(correo,clave,ingresar,cerrarForm);
   caja.append(acceso,estado,formulario); centro.append(caja);
+  // V18: boton temporal de prueba individual.
+  const pruebaFisica = document.createElement('button');
+  pruebaFisica.type = 'button';
+  pruebaFisica.id = 'armo-prueba-200ms';
+  pruebaFisica.textContent = 'PROBAR AVANZAR - 200 ms';
+  pruebaFisica.style.cssText =
+    'width:100%;margin-top:5px;padding:6px;background:#ffd21a;color:#13213b;border:0;border-radius:5px;font-size:10px;font-weight:700;cursor:pointer';
+
+  caja.append(pruebaFisica);
+
+  pruebaFisica.addEventListener('click', async () => {
+    if (!token || vehiculo !== 1) {
+      mostrar('Inicia sesion como comprador', true);
+      return;
+    }
+
+    if (ocupado || sostenido || demoActiva || vozActiva || document.hidden) {
+      mostrar('Libera los controles antes de la prueba', true);
+      return;
+    }
+
+    if (!window.confirm('Confirmar prueba individual supervisada de AVANZAR')) return;
+
+    pruebaFisica.disabled = true;
+    ocupado = true;
+
+    try {
+      await enviar('AVANZAR', 200);
+    } catch (err) {
+      mostrar('Prueba: ' + err.message, true);
+    } finally {
+      await detener();
+      ocupado = false;
+    }
+  });
+
   const cerrar = () => {
     demoCancelada=true;
     if(token) void detener();
