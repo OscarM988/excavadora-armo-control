@@ -121,7 +121,11 @@
     if(version!==sesion)throw new Error('Sesión cambiada');
     if(resultado.ejecutado===true){
       if(extras.includes(nombre)) window.dispatchEvent(new CustomEvent("armo:control-api-evento",{detail:{nombre,etapa:"ACEPTADO_POR_API"}}));
-      mostrar('AWS aceptó '+nombre+' · Comando enviado (sin acuse del ESP8266)');
+      if (resultado.acuse_esp8266 === true) {
+        mostrar('AWS aceptó '+nombre+' · ACK ESP8266 recibido');
+      } else {
+        mostrar('AWS aceptó '+nombre+' · Sin ACK confirmado',true);
+      }
     } else {
       mostrar('AWS validó '+nombre+' · Sin movimiento físico');
     }
