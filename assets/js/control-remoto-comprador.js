@@ -76,7 +76,13 @@
     try {
       const headers={'Content-Type':'application/json',...(jwt?{Authorization:'Bearer '+jwt}:{})};
       const r=await fetch(API+url,{...opciones,headers,signal:c.signal,cache:'no-store'});
-      if(!r.ok) throw new Error('AWS HTTP '+r.status);
+      if(!r.ok) {
+        const error = await r.json().catch(()=>null);
+        const detalle = typeof error?.detail === 'string'
+          ? error.detail : '';
+        throw new Error('AWS HTTP '+r.status+
+          (detalle ? ' - '+detalle : ''));
+      }
       return await r.json();
     } finally {clearTimeout(limite);}
   }
