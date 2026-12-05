@@ -6,7 +6,7 @@
  */
 (() => {
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
-  const API = 'https://vehiculo-iot.duckdns.org';
+  const API = 'https://vehiculo-iot.duckdns.org/v43';
   const centro = document.querySelector('.bloque-extras-centro');
   if (!centro) return;
   const aviso = document.querySelector('.control-aviso');
