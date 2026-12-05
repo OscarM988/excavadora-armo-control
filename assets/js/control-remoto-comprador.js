@@ -209,7 +209,7 @@
       if(sostenido===control){sostenido=null;movimiento=null;puntero=null;}
       ocupado=false;
       // STOP adicional incluso si el puntero se solto durante un request.
-      if(token && sesion===control.version) await detener();
+      if(token && sesion===control.version && !control.paradaSolicitada) await detener();
     }
   }
   for(const [id,tipo] of [['joystick','direccion'],['joystickBrazo','brazo']]){
@@ -244,6 +244,7 @@
       const control=sostenido;
       if(!control || control.id!==e.pointerId || control.tipo!==tipo)return;
       control.activo=false;
+      control.paradaSolicitada=true;
       if(estados[tipo])estados[tipo].textContent='NEUTRAL';
       void detener();
     };
