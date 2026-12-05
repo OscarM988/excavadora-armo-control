@@ -2,7 +2,7 @@
 /* ARMO V20 - borrador. No habilitar ni publicar hasta validar extremo a extremo. */
 (function () {
   const HABILITADO = false;
-  const STOP_HABILITADO = false; // STAGING: no efectuar peticiones reales.
+  const STOP_HABILITADO = true; // STAGING: no efectuar peticiones reales.
   const MOVIMIENTOS = new Set([1, 2, 3, 4, 9, 10, 11, 12]);
   const HEX = /^[a-f0-9]{32}$/;
   function crearControl({ pedir, sesionVigente, nuevoId, avisar = () => {},
@@ -125,7 +125,7 @@
           !['control-continuo/permiso-inicio','control-continuo/iniciar','control-continuo/renovar','ejecutar-comando'].includes(ruta) ||
           (esStop && (datos?.codigo_comando !== 13 || datos?.duracion_ms !== 1))) throw Error('Solicitud no permitida');
       const abort = new AbortController();
-      const timer = setTimeout(() => abort.abort(), timeout);
+      const timer = setTimeout(() => abort.abort(), esStop ? 4500 : timeout);
       try {
         const r = await fetchFn(`${base}/usuario/vehiculos/1/${ruta}`, {
           method:'POST', headers:{Authorization:`Bearer ${sesion.token}`, 'Content-Type':'application/json'},
@@ -188,7 +188,7 @@
   if (!panel || !selector) return;
   const seccion = document.createElement('section');
   seccion.id = 'panelControlV20'; seccion.className = 'vehiculo';
-  seccion.innerHTML = `<h2>CONTROL CONTINUO — V20</h2><p id="estadoV20" role="status">Preparado; control fisico no autorizado.</p>
+  seccion.innerHTML = `<h2>CONTROL CONTINUO — V20</h2><p id="estadoV20" role="status">Solo DETENER habilitado; movimientos V20 deshabilitados.</p>
     <div style="display:flex;flex-wrap:wrap;gap:16px">
     <div><h3>Vehiculo</h3><div style="display:grid;grid-template-columns:repeat(3, minmax(64px,1fr));gap:6px">
     <span></span><button type="button" data-v20="1" disabled>Avanzar</button><span></span>
