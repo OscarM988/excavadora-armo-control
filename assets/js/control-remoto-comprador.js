@@ -6,9 +6,7 @@
  */
 (() => {
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') return;
-  const API = 'https://vehiculo-iot.duckdns.org/v43';
-  // El Control original solamente se habilita en la pantalla protegida.
-  if (location.pathname.split('/').pop() !== 'control.html') return;
+  const API = 'https://vehiculo-iot.duckdns.org';
   const centro = document.querySelector('.bloque-extras-centro');
   if (!centro) return;
   const aviso = document.querySelector('.control-aviso');
@@ -17,13 +15,10 @@
     direccion: document.getElementById('direccionActual'),
     brazo: document.getElementById('brazoActual')
   };
-  const compartido = window.ARMOControlUnico43;
-  if (!compartido) {
-    const aviso = document.querySelector('.control-aviso');
-    if (aviso) aviso.textContent = 'Control fisico bloqueado: modulo comun no disponible';
-    return;
-  }
-  const mapa = {direccion: compartido.direcciones.joystick, brazo: compartido.direcciones.joystickBrazo};
+  const mapa = {
+    direccion: {arriba:'AVANZAR', abajo:'RETROCEDER', izquierda:'GIRAR_IZQUIERDA', derecha:'GIRAR_DERECHA'},
+    brazo: {arriba:'DESCARGAR_PALA', abajo:'EXCAVAR', izquierda:'GIRAR_VEHICULO_IZQUIERDA', derecha:'GIRAR_VEHICULO_DERECHA'}
+  };
   // Los codigos se obtienen del catalogo autorizado en RDS, no se adivinan.
   const extras = ['MUSICA','CAMBIAR_VELOCIDAD','LUZ_LED'];
   const nombreACodigo = new Map();
@@ -59,17 +54,7 @@
   cerrarForm.type='button';cerrarForm.textContent='Cancelar';
   for (const el of [correo,clave,ingresar,cerrarForm]) el.style.cssText='display:block;box-sizing:border-box;width:100%;margin:4px 0;padding:6px;border-radius:4px;font-size:12px';
   formulario.append(correo,clave,ingresar,cerrarForm);
-  const fisico = document.createElement('div');
-  fisico.id = 'armo-estado-fisico-real';
-  fisico.setAttribute('role','status');
-  fisico.style.cssText = 'padding:6px;margin:5px 0 2px;border-radius:6px;background:#334155;border:1px solid #94a3b8;color:#fff;font-size:10px;font-weight:700;line-height:1.35';
-  const estadoFisico = (texto, tipo='pendiente') => {
-    fisico.textContent = texto;
-    fisico.style.background = tipo==='ok' ? '#14532d' : tipo==='error' ? '#7f1d1d' : '#334155';
-    fisico.style.borderColor = tipo==='ok' ? '#4ade80' : tipo==='error' ? '#f87171' : '#94a3b8';
-  };
-  estadoFisico('CONTROL AWS: SIN COMPROBAR');
-  caja.append(acceso,estado,fisico,formulario); centro.append(caja);
+  caja.append(acceso,estado,formulario); centro.append(caja);
   const cerrar = () => {
     demoCancelada=true;
     if(token) void detener();
@@ -78,9 +63,7 @@
     const b=document.getElementById('btnDetener');if(b)b.disabled=true;
     document.querySelectorAll('.extras-mini-grid .btn-extra-mini').forEach(b=>b.disabled=true);
     for(const id of ['btnEjecutarDemo','btnCancelarDemo']){const b=document.getElementById(id);if(b)b.disabled=true;}
-    estadoFisico('CONTROL DESACTIVADO · SIN SESIÓN');
-     mostrar('Sesión cerrada · Sin control físico');
-    window.dispatchEvent(new Event('armo:comprador-control-revocado'));
+    mostrar('Sesión cerrada · Sin control físico');
   };
   acceso.addEventListener('click',()=>{
     if(token){cerrar();return;}
@@ -93,16 +76,16 @@
     try {
       const headers={'Content-Type':'application/json',...(jwt?{Authorization:'Bearer '+jwt}:{})};
       const r=await fetch(API+url,{...opciones,headers,signal:c.signal,cache:'no-store'});
-      if(!r.ok){
-        estadoFisico(r.status===423 ? 'CONTROL BLOQUEADO POR SEGURIDAD' : 'ERROR DE AWS: HTTP '+r.status,'error');
-        let detalles=null;
-        try { detalles=await r.json(); } catch (_) {}
-        throw new Error((typeof detalles?.detail==='string' && detalles.detail) ? detalles.detail : 'AWS HTTP '+r.status);
-      }
+      if(!r.ok) throw new Error('AWS HTTP '+r.status);
       return await r.json();
     } finally {clearTimeout(limite);}
   }
-  async function activarComprador(jwt) {
+  formulario.addEventListener('submit',async e=>{
+    e.preventDefault();if(token)return;
+    ingresar.disabled=true;mostrar('Validando comprador...');
+    try{
+      const login=await solicitud('/usuario/auth/login',{method:'POST',body:JSON.stringify({correo:correo.value.trim(),password:clave.value})});
+      const jwt=login.access_token;if(typeof jwt!=='string'||!jwt)throw new Error('JWT no recibido');
       const unidades=await solicitud('/usuario/mis-vehiculos',{},jwt);
       if(!Array.isArray(unidades) || !unidades.length)throw new Error('No tienes vehículos asignados');
       const elegido=unidades.find(u=>Number(u.id_vehiculo)===1);
@@ -117,50 +100,14 @@
       if(nuevo.get('DETENER')!==13)throw new Error('No se autorizó DETENER (13)');
       nombreACodigo.clear();for(const [n,c] of nuevo)nombreACodigo.set(n,c);
       token=jwt;vehiculo=1;sesion++;clave.value='';formulario.hidden=true;
-      acceso.textContent='🔒 Cerrar control';
+      acceso.textContent='🔒 Cerrar sesión';
       const b=document.getElementById('btnDetener');if(b)b.disabled=false;
       document.querySelectorAll('.extras-mini-grid .btn-extra-mini').forEach(b=>b.disabled=false);
       for(const id of ['btnEjecutarDemo','btnCancelarDemo']){const b=document.getElementById(id);if(b)b.disabled=false;}
-      estadoFisico('COMPRADOR AUTORIZADO · DESPACHO AWS SIN COMPROBAR');
-       mostrar('Comprador autorizado · Control disponible para su unidad asignada');
-      // Habilitación visual de DEMO: únicamente después de validar en AWS
-      // la propiedad del vehículo y su catálogo de comandos permitidos.
-      const pasosDemoRequeridos=['AVANZAR','GIRAR_DERECHA','EXCAVAR','DESCARGAR_PALA','RETROCEDER','DETENER'];
-      window.dispatchEvent(new CustomEvent('armo:comprador-control-autorizado',{
-        detail:{autorizado:true,demoDisponible:pasosDemoRequeridos.every(n=>nombreACodigo.has(n))}
-      }));
-    }
-  formulario.addEventListener('submit',async e=>{
-    e.preventDefault();if(token)return;
-    ingresar.disabled=true;mostrar('Validando comprador...');
-    try{
-      const login=await solicitud('/usuario/auth/login',{method:'POST',body:JSON.stringify({correo:correo.value.trim(),password:clave.value})});
-      const jwt=login.access_token;if(typeof jwt!=='string'||!jwt)throw new Error('JWT no recibido');
-      await activarComprador(jwt);
+      mostrar('Comprador autorizado · Mantén presionado el joystick para moverte');
     }catch(err){clave.value='';mostrar('Acceso rechazado: '+err.message,true);}
     finally{ingresar.disabled=false;}
   });
-  // Recupera el JWT de Control ya validado tras el login central.
-  // Nunca activa el control a partir del rol declarado por el navegador:
-  // vuelve a consultar asignación y comandos autorizados en AWS.
-  (async () => {
-    try {
-      const s = JSON.parse(sessionStorage.getItem('armo:cliente-sesion-43') || 'null');
-      if (!s || !s.jwt || s.vence < Date.now()) {
-        acceso.hidden=true;
-        mostrar('MONITOREO disponible · Control físico no autorizado en esta sesión');
-        return;
-      }
-      acceso.hidden=true;
-      mostrar('Validando CONTROL físico en AWS...');
-      await activarComprador(s.jwt);
-      acceso.hidden=true;
-    } catch (err) {
-      acceso.hidden=true;
-      mostrar('MONITOREO disponible · Control físico bloqueado: ' + err.message, true);
-    }
-  })();
-
   // El servidor valida el acceso y la duracion de cada orden renovada.
   // La confirmación de la API no equivale a confirmación eléctrica del ESP8266.
   async function enviar(nombre,duracion=200){
@@ -174,18 +121,9 @@
     if(version!==sesion)throw new Error('Sesión cambiada');
     if(resultado.ejecutado===true){
       if(extras.includes(nombre)) window.dispatchEvent(new CustomEvent("armo:control-api-evento",{detail:{nombre,etapa:"ACEPTADO_POR_API"}}));
-      // El ACK confirma la recepción del firmware, no el estado eléctrico del motor.
-      const acuse = resultado.acuse_esp8266 === true || resultado.resultado?.acuse_esp8266 === true;
-      if(acuse){
-        estadoFisico('ACK DEL ESP8266 RECIBIDO · SIN CONFIRMACIÓN ELÉCTRICA','ok');
-        mostrar('AWS envió '+nombre+' · ACK del ESP8266 confirmado');
-      } else {
-        estadoFisico('ORDEN ACEPTADA POR AWS · SIN ACK DEL ESP8266');
-        mostrar('AWS aceptó '+nombre+' · ACK del ESP8266 no confirmado');
-      }
+      mostrar('AWS aceptó '+nombre+' · Comando enviado (sin acuse del ESP8266)');
     } else {
-      estadoFisico('CONTROL FÍSICO DESHABILITADO EN AWS','error');
-      mostrar(resultado.motivo || ('AWS validó '+nombre+' · Sin movimiento físico'));
+      mostrar('AWS validó '+nombre+' · Sin movimiento físico');
     }
     return resultado;
   }
@@ -276,7 +214,7 @@
   document.getElementById('btnDetener')?.addEventListener('click',()=>{void detener();},true);
   // DEMO programada: secuencia de movimientos cortos; NO pulsa DEMO autonoma
   // del juguete. Cada paso tiene DETENER y un retardo para evitar solapamiento.
-  const pasosDemo = compartido.pasosDemo.map(paso => paso.nombre);
+  const pasosDemo = ['AVANZAR','GIRAR_DERECHA','EXCAVAR','DESCARGAR_PALA','RETROCEDER'];
   const pausa = ms => new Promise(resolve=>setTimeout(resolve,ms));
   async function ejecutarDemo(){
     if(!token || ocupado || vozActiva || demoActiva || movimiento || document.hidden){

@@ -88,12 +88,7 @@
     administracion.href = "administracion.html";
     administracion.textContent = "ADMINISTRACION";
 
-    const soloCliente = location.pathname.split("/").pop() === "control.html";
-    if (soloCliente) {
-      barra.replaceChildren(control, monitoreo);
-    } else {
-      barra.replaceChildren(control, monitoreo, administracion);
-    }
+    barra.replaceChildren(control, monitoreo, administracion);
     document.body.prepend(barra);
 
     function abrirPestana(nombre) {

@@ -16,22 +16,6 @@ https://vehiculo-iot.duckdns.org/docs
 **WebSocket WSS:**
 wss://vehiculo-iot.duckdns.org/ws/vehiculo/1
 
-## Práctica 4.3: Administración integrada (estado real)
-
-Esta misma aplicación reúne **CONTROL (4.1), MONITOREO (4.2) y ADMINISTRACIÓN (4.3)**. La práctica amplía el proyecto original; no sustituye joystick, DETENER, demos, historial ni WebSocket.
-
-| Perfil | Responsabilidad |
-|---|---|
-| Administrador | Gestionar modelos, unidades, clientes, asignaciones y demostraciones de empresa |
-| Usuario comprador | Controlar y monitorear únicamente sus unidades, con permisos validados en FastAPI |
-| Invitado | Consultar catálogo y solicitar un turno temporal **solo para una unidad de exhibición** |
-
-**Arquitectura utilizada:** GitHub Pages sirve el frontend. Caddy en Windows EC2 distribuye la API original en `127.0.0.1:8000` y la ampliación 4.3 bajo `/v43` a `127.0.0.1:8005`; FastAPI consulta MySQL en Amazon RDS. El WSS del navegador **no confirma** que el ESP8266 o los motores estén en estado seguro.
-
-**Estado de integración:** la selección de comprador en Administración (V15) está desarrollada, pero un bloqueo `ADMIN-DEMO43` impide confirmar transferencias hasta recuperar la parada segura. El firmware temporal `STOP_ONLY` no es el firmware final de Control. El flujo físico real entre compradores e invitados **no está aún validado**. No declarar completas las pruebas simuladas como evidencia física.
-
-Ver **[estado, criterios de entrega, limitaciones y matriz de pruebas P01–P17](docs/PR%C3%81CTICA_4_3_ESTADO_Y_CRITERIOS.md)**. Actualizar esa matriz únicamente con evidencia verificable y sin publicar claves o información de clientes.
-
 ## Tecnologías
 
 - HTML5 y CSS3

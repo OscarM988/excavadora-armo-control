@@ -2,661 +2,330 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://vehiculo-iot.duckdns.org; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self' data: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#0f172a">
-    <meta name="description"
-          content="Panel de control y monitoreo IoT EXCAVADORA-ARMO">
+<title>Invitado | EXCAVADORA-ARMO</title>
 
-    <title>INVITADO | CONTROL y MONITOREO EXCAVADORA-ARMO</title>
+<style>
+* { box-sizing: border-box; }
 
-    <link rel="icon"
-          href="assets/favicon.svg"
-          type="image/svg+xml">
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  color: #f8fafc;
+  background: #101827;
+}
 
-    <link rel="manifest" href="manifest.json">
+header {
+  text-align: center;
+  padding: 28px 15px;
+  background: #172338;
+  border-bottom: 2px solid #f59e0b;
+}
 
-    <!-- BOOTSTRAP CSS -->
-    <link
-        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
-        rel="stylesheet"
-        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
-        crossorigin="anonymous"
-    >
+h1, h2, h3 { color: #f59e0b; }
 
-    <!-- ESTILOS ORIGINALES -->
-    <link rel="stylesheet" href="css/styles.css">
-    <link rel="stylesheet" href="css/acabados.css">
-    <link rel="stylesheet" href="css/monitoreo.css">
+h1 { margin: 0; }
 
-    <!-- ESTILO EXISTENTE DE ADMINISTRACION -->
-    <link rel="stylesheet" href="css/admin-nav.css">
-    <link rel="stylesheet" href="css/armo-pantalla-fija.css?v=1">
+main {
+  max-width: 950px;
+  margin: 30px auto;
+  padding: 0 18px;
+}
 
-    <link rel="stylesheet" href="css/armo-control-monitoreo-v4.css?v=4">
-    <link rel="stylesheet" href="css/armo-control-central-v5.css?v=5">
+.panel {
+  padding: 25px;
+  margin-bottom: 20px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  border-radius: 12px;
+}
 
-    <!-- SCRIPTS ORIGINALES -->
-    
-    <!-- Puente físico LOCAL no disponible en Control de comprador público. -->
-    
-    
-    
-    
-    
+.modelo {
+  padding: 18px;
+  margin-top: 12px;
+  border-radius: 9px;
+  background: #0f172a;
+  border: 1px solid #475569;
+}
 
-    <!-- NAVEGACION PRINCIPAL PRACTICA 4.3 -->
-    <!-- Se carga una sola vez -->
-    
-    
-    
-  <link rel="stylesheet" href="css/armo-extras-feedback-v2.css?v=2">
-  
-  
-  <link rel="stylesheet" href="css/armo-ajustes-v4.css?v=5">
-  
-    <link rel="stylesheet" href="css/armo-invitado-original-43.css?v=5">
-    <link rel="stylesheet" href="css/armo-invitado-centrado-v6.css?v=6">
-    <script src="assets/js/armo-control-unico-v15.js?v=15" defer></script>
-    <script src="assets/js/armo-invitado-original-43.js?v=15" defer></script>
-    <!-- V7: alineación de invitado igual al comprador (solo CSS) -->
-    <link rel="stylesheet" href="css/armo-invitado-control-v7.css?v=7">
-  <link rel="stylesheet" href="css/armo-invitado-demo-v14.css?v=141">
+button {
+  background: #f59e0b;
+  color: #111827;
+  border: none;
+  border-radius: 8px;
+  padding: 12px 18px;
+  font-weight: bold;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+button:disabled { opacity: .5; }
+
+#movimiento {
+  font-size: 25px;
+  font-weight: bold;
+  color: #fbbf24;
+  margin: 18px 0;
+}
+
+#mensaje { color: #fbbf24; }
+
+.oculto { display: none; }
+
+a { color: #fbbf24; }
+
+.barra {
+  width: 100%;
+  height: 12px;
+  overflow: hidden;
+  background: #334155;
+  border-radius: 10px;
+}
+
+#progreso {
+  height: 100%;
+  width: 0%;
+  background: #f59e0b;
+  transition: width .2s linear;
+}
+</style>
 </head>
 
-<body class="modo-invitado-43">
-
-    <!-- Formulario legado oculto: CONTROL abre directo sin credenciales -->
-    
-
-    <!-- APLICACION PRINCIPAL -->
-    <main id="pantallaControl">
-
-        <!-- ENCABEZADO ORIGINAL -->
-        <header class="encabezado">
-
-            <div>
-                <h1>
-                    &#128668; EXCAVADORA-ARMO
-                </h1>
-
-                <p>
-                    Panel de control remoto
-                </p>
-            </div>
-
-            <button
-                type="button"
-                id="btnSalir"
-                class="btn-salir">
-                Salir
-            </button>
-
-        </header>
-
-        <!-- PANEL 0: INDICADORES -->
-        <section
-            class="panel indicadores"
-            aria-label="Estado de conectividad">
-
-            <div class="indicador">
-
-                <span>
-                    WebSocket WSS
-                </span>
-
-                <strong
-                    id="estadoWS"
-                    role="status">
-                    Desconectado
-                </strong>
-
-            </div>
-
-            <div class="indicador">
-
-                <span>
-                    Servidor AWS · API de 21 servicios
-                </span>
-
-                <strong
-                    id="estadoAPI"
-                    role="status">
-                    Comprobando
-                </strong>
-
-            </div>
-
-            <div class="indicador">
-
-                <span>
-                    Amazon RDS
-                </span>
-
-                <strong
-                    id="estadoRDS"
-                    role="status">
-                    Sin verificar
-                </strong>
-
-            </div>
-
-        </section>
-
-        <!-- JWT ORIGINAL -->
-        <p
-            id="estadoJWT"
-            class="oculto"
-            aria-hidden="true">
-            Inactiva
-        </p>
-
-        <!-- PANEL 1: SEGURIDAD -->
-        <section class="panel">
-
-            <h2>
-                Seguridad de operación
-            </h2>
-
-            <p id="mensajeSeguridad">
-                Modo seguro activado.
-                Los controles físicos están deshabilitados.
-            </p>
-
-            <p class="nota">
-                Los joysticks y botones funcionan como simulación visual.
-                El control físico requiere autorización segura independiente.
-            </p>
-
-        </section>
-
-        <!-- PANEL 2: CONTROL PRINCIPAL -->
-        <section
-            class="panel"
-            aria-label="Control principal de la excavadora">
-
-            <h2>
-                Control principal de la excavadora
-            </h2>
-
-            <div class="zona-controles-principales">
-
-                <!-- JOYSTICK IZQUIERDO -->
-                <div class="bloque-joystick">
-
-                    <h3>
-                        Dirección
-                    </h3>
-
-                    <div
-                        id="joystick"
-                        class="joystick-base"
-                        role="group"
-                        aria-label="Joystick de dirección, solo demostración visual"
-                        tabindex="0">
-
-                        <span
-                            class="joystick-flecha arriba"
-                            aria-hidden="true">&#9650;</span>
-
-                        <span
-                            class="joystick-flecha abajo"
-                            aria-hidden="true">&#9660;</span>
-
-                        <span
-                            class="joystick-flecha izquierda"
-                            aria-hidden="true">&#9664;</span>
-
-                        <span
-                            class="joystick-flecha derecha"
-                            aria-hidden="true">&#9654;</span>
-
-                        <div
-                            id="joystickPerilla"
-                            class="joystick-perilla"
-                            aria-hidden="true">
-                        </div>
-
-                    </div>
-
-                    <output
-                        id="direccionActual"
-                        class="joystick-estado"
-                        aria-live="polite">
-                        NEUTRAL · Solo visual
-                    </output>
-
-                </div>
-
-                <!-- EXTRAS CENTRALES -->
-                <div class="bloque-extras-centro">
-
-                    <h3>
-                        Extras
-                    </h3>
-
-                    <div
-                        class="extras-mini-grid"
-                        aria-label="Funciones especiales">
-
-                        <button
-                            type="button"
-                            class="btn-funcion btn-extra-mini"
-                            data-codigo="10"
-                            disabled>
-                            &#127925;
-                            <span>Música</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            class="btn-funcion btn-extra-mini"
-                            data-codigo="11"
-                            disabled>
-                            &#9889;
-                            <span>Velocidad</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            class="btn-funcion btn-extra-mini"
-                            data-codigo="12"
-                            disabled>
-                            &#128161;
-                            <span>Luces</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            class="btn-funcion btn-extra-mini"
-                            data-codigo="13"
-                            disabled>
-                            &#127916;
-                            <span>DEMO</span>
-                        </button>
-
-                    </div>
-
-                    <!-- DETENER ORIGINAL -->
-                    <button
-                        type="button"
-                        id="btnDetener"
-                        class="btn-detener btn-detener-central"
-                        disabled
-                        aria-label="DETENER, pendiente de integración segura">
-                        &#128721;
-                        <span>DETENER</span>
-                    </button>
-
-                    <p class="control-aviso">
-                        Modo visual · Sin órdenes REST
-                    </p>
-
-                </div>
-
-                <!-- JOYSTICK DERECHO -->
-                <div class="bloque-joystick">
-
-                    <h3>
-                        Brazo
-                    </h3>
-
-                    <div
-                        id="joystickBrazo"
-                        class="joystick-base"
-                        role="group"
-                        aria-label="Joystick de brazo, solo demostración visual"
-                        tabindex="0">
-
-                        <span
-                            class="joystick-flecha arriba"
-                            aria-hidden="true">&#9650;</span>
-
-                        <span
-                            class="joystick-flecha abajo"
-                            aria-hidden="true">&#9660;</span>
-
-                        <span
-                            class="joystick-flecha izquierda"
-                            aria-hidden="true">&#9664;</span>
-
-                        <span
-                            class="joystick-flecha derecha"
-                            aria-hidden="true">&#9654;</span>
-
-                        <div
-                            id="joystickPerillaBrazo"
-                            class="joystick-perilla"
-                            aria-hidden="true">
-                        </div>
-
-                    </div>
-
-                    <output
-                        id="brazoActual"
-                        class="joystick-estado"
-                        aria-live="polite">
-                        NEUTRAL · Solo visual
-                    </output>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- PANEL 3: BRAZO -->
-        <section class="panel">
-
-            <h2>
-                Brazo y excavación
-            </h2>
-
-            <p class="nota">
-                El joystick del brazo está en la pestaña Dirección.
-                Sus nombres y códigos definitivos se cargarán
-                desde el catálogo real de la API.
-            </p>
-
-            <div class="cuadricula-controles">
-
-                <button
-                    type="button"
-                    class="btn-movimiento"
-                    data-funcion="brazo1"
-                    disabled>
-                    Movimiento de brazo 1
-                </button>
-
-                <button
-                    type="button"
-                    class="btn-movimiento"
-                    data-funcion="brazo2"
-                    disabled>
-                    Movimiento de brazo 2
-                </button>
-
-                <button
-                    type="button"
-                    class="btn-movimiento"
-                    data-funcion="brazo3"
-                    disabled>
-                    Movimiento de brazo 3
-                </button>
-
-                <button
-                    type="button"
-                    class="btn-movimiento"
-                    data-funcion="brazo4"
-                    disabled>
-                    Movimiento de brazo 4
-                </button>
-
-            </div>
-
-        </section>
-
-        <!-- PANEL 4: EXTRAS -->
-        <section class="panel">
-
-            <h2>
-                Funciones especiales
-            </h2>
-
-            <p class="nota">
-                Música, Velocidad, Luces y DEMO aparecen
-                en el centro de los dos joysticks de
-                la pestaña Dirección.
-            </p>
-
-            <p class="nota">
-                Se habilitarán únicamente cuando validemos
-                los códigos y contratos de la API.
-            </p>
-
-        </section>
-
-        <!-- PANEL 5: DEMO -->
-        <section class="panel">
-
-            <h2>
-                Demostraciones automáticas
-            </h2>
-
-            <div class="cuadricula-controles">
-
-                <button
-                    type="button"
-                    id="btnEjecutarDemo"
-                    disabled>
-                    Ejecutar DEMO
-                </button>
-
-                <button
-                    type="button"
-                    id="btnCancelarDemo"
-                    disabled>
-                    Cancelar DEMO
-                </button>
-
-            </div>
-
-        </section>
-
-        <!-- PANEL 6: MONITOR ORIGINAL DE CONTROL -->
-        <section class="panel">
-
-            <h2>
-                Eventos del control
-            </h2>
-
-            <div
-                id="monitor"
-                role="log"
-                aria-live="polite"
-                aria-relevant="additions">
-
-                <p>
-                    Esperando conexión...
-                </p>
-
-            </div>
-
-        </section>
-
-        <!-- PANEL 7: MONITOREO PRACTICA 4.2 -->
-        <section
-            id="vistaMonitoreo"
-            class="panel"
-            aria-label="Monitoreo del vehículo"
-            hidden>
-
-            <div class="contenido-monitoreo">
-
-                <header>
-
-                    <h2 class="monitoreo-titulo">
-                        MONITOREO · DEMOSTRACIÓN VIRTUAL
-                    </h2>
-
-                    <p
-                        id="monitoreoVehiculo"
-                        class="monitoreo-vehiculo">
-                        Consultando vehículo...
-                    </p>
-
-                </header>
-
-                <!-- ULTIMO MOVIMIENTO -->
-                <article
-                    class="monitoreo-tarjeta"
-                    aria-label="Último movimiento reportado">
-
-                    <span class="monitoreo-etiqueta">
-                        ÚLTIMO MOVIMIENTO REPORTADO
-                    </span>
-
-                    <h3
-                        id="monitoreoMovimiento"
-                        class="monitoreo-movimiento"
-                        aria-live="polite">
-                        Cargando...
-                    </h3>
-
-                    <div class="monitoreo-datos">
-
-                        <div class="monitoreo-dato">
-
-                            <span class="monitoreo-etiqueta">
-                                FECHA
-                            </span>
-
-                            <strong id="monitoreoFecha">
-                                —
-                            </strong>
-
-                        </div>
-
-                        <div class="monitoreo-dato">
-
-                            <span class="monitoreo-etiqueta">
-                                HORA
-                            </span>
-
-                            <strong id="monitoreoHora">
-                                —
-                            </strong>
-
-                        </div>
-
-                        <div class="monitoreo-dato">
-
-                            <span class="monitoreo-etiqueta">
-                                CÓDIGO
-                            </span>
-
-                            <strong id="monitoreoCodigo">
-                                —
-                            </strong>
-
-                        </div>
-
-                        <div class="monitoreo-dato">
-
-                            <span class="monitoreo-etiqueta">
-                                ORIGEN
-                            </span>
-
-                            <strong id="monitoreoOrigen">
-                                Sin verificar
-                            </strong>
-
-                        </div>
-
-                    </div>
-
-                </article>
-
-                <!-- HISTORIAL REAL -->
-                <section
-                    class="monitoreo-seccion"
-                    aria-labelledby="tituloHistorial">
-
-                    <h3 id="tituloHistorial">
-                        Últimos 10 movimientos virtuales
-                    </h3>
-
-                    <div class="monitoreo-tabla-contenedor">
-
-                        <table class="monitoreo-tabla">
-
-                            <caption class="visually-hidden">
-                                Diez movimientos individuales más
-                                recientes registrados para este vehículo.
-                            </caption>
-
-                            <thead>
-                                <tr>
-                                    <th scope="col">#</th>
-                                    <th scope="col">Movimiento</th>
-                                    <th scope="col">Fecha</th>
-                                    <th scope="col">Hora</th>
-                                </tr>
-                            </thead>
-
-                            <tbody id="monitoreoHistorial">
-
-                                <tr>
-                                    <td colspan="4">
-                                        Cargando historial...
-                                    </td>
-                                </tr>
-
-                            </tbody>
-
-                        </table>
-
-                    </div>
-
-                    <p
-                        id="monitoreoMensaje"
-                        class="monitoreo-mensaje"
-                        role="status"
-                        aria-live="polite">
-                        Esperando datos de AWS...
-                    </p>
-
-                </section>
-
-            </div>
-
-        </section>
-        <!-- FIN DE MONITOREO 4.2 -->
-
-        <!-- CREDITOS DEL DESARROLLADOR -->
-
-
-
-
-        <footer class="armo-creditos" aria-label="Créditos de EXCAVADORA-ARMO">
-    <strong class="armo-creditos-titulo">EXCAVADORA-ARMO</strong>
-    <p>Desarrollado por <strong>Oscar Alexis Muñoz Reséndiz</strong></p>
-    <p>Ingeniería en Sistemas Computacionales · Tecnológico Nacional de México — Campus Pachuca</p>
-    <p>Implementación de Soluciones IoT · 2026</p>
-    <div class="armo-creditos-links">
-      <a href="https://github.com/OscarM988/excavadora-armo-control" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href="https://www.linkedin.com/in/oscar-alexis-muñoz-resendiz-275098431/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+<body>
+<header>
+  <h1>EXCAVADORA-ARMO</h1>
+  <p>Catálogo público | Acceso de invitado</p>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Modelos comerciales</h2>
+    <p>
+      Explora los modelos disponibles sin registrarte.
+    </p>
+
+    <div id="catalogo">Cargando catálogo...</div>
+    <p id="mensaje" role="status"></p>
+  </section>
+
+  <section class="panel oculto" id="demo">
+    <h2>Demostración virtual</h2>
+
+    <p id="modeloElegido"></p>
+
+    <p>
+      Simulación de 20 segundos.
+      No envía comandos a ninguna excavadora.
+    </p>
+
+    <div id="movimiento" role="status">LISTO</div>
+
+    <div class="barra">
+      <div id="progreso"></div>
     </div>
-  </footer>
-    </main>
 
-    <!-- JOYSTICKS: COMPORTAMIENTO VISUAL ORIGINAL -->
-    
+    <p id="tiempo">Tiempo restante: 20 s</p>
 
-    <!-- BOOTSTRAP JAVASCRIPT -->
-    
+    <button id="iniciar" type="button">
+      Iniciar demostración
+    </button>
 
-    <!-- PWA ORIGINAL -->
-    
+    <button id="detener" type="button" disabled>
+      Detener simulación
+    </button>
+  </section>
 
-    <!--
-        PRACTICA 4.3
+  <section class="panel">
+    <h2>Acceso a la plataforma</h2>
+    <p>
+      Si ya tienes una unidad asignada,
+      puedes ingresar al portal de compradores.
+    </p>
 
-        La navegación principal se carga desde el HEAD
-        mediante js/navegacion-43.js.
+    <a href="comprador.html">Portal de compradores</a>
+  </section>
+</main>
 
-        No cargar js/admin-nav.js porque genera
-        una segunda navegación.
-    -->
+<script>
+"use strict";
 
+const API = "https://vehiculo-iot.duckdns.org/v43";
 
-<!-- ARMO_EXHIBICION_FISICA_V10 -->
-<link rel="stylesheet" href="css/armo-exhibicion-v10.css?v=10" />
-<script defer src="assets/js/armo-invitado-fisico-v10.js?v=15"></script>
-<!-- Misma tarjeta de DEMO programada del comprador (solo presentacion). -->
-<script defer src="assets/js/armo-demo-comprador-v4.js?v=16"></script>
+const $ = id => document.getElementById(id);
+
+let temporizador = null;
+let fechaInicio = 0;
+let modeloSeleccionado = null;
+
+const duracion = 20000;
+
+// Secuencia ilustrativa, independiente del hardware.
+const secuencia = [
+  "AVANZAR",
+  "DETENER",
+  "GIRAR_IZQUIERDA",
+  "DETENER",
+  "EXCAVAR",
+  "DETENER",
+  "DESCARGAR_PALA",
+  "DETENER",
+  "RETROCEDER",
+  "DETENER"
+];
+
+async function cargarCatalogo() {
+  try {
+    const respuesta = await fetch(
+      API + "/invitado/catalogo",
+      { cache: "no-store" }
+    );
+
+    if (!respuesta.ok) {
+      throw new Error(
+        "No se pudo consultar el catálogo: " +
+        respuesta.status
+      );
+    }
+
+    const datos = await respuesta.json();
+
+    if (!Array.isArray(datos.modelos)) {
+      throw new Error("Respuesta de catálogo inválida.");
+    }
+
+    $("catalogo").replaceChildren();
+
+    if (datos.modelos.length === 0) {
+      $("catalogo").textContent =
+        "No hay modelos disponibles actualmente.";
+      return;
+    }
+
+    for (const modelo of datos.modelos) {
+      const tarjeta = document.createElement("article");
+      tarjeta.className = "modelo";
+
+      const titulo = document.createElement("h3");
+      titulo.textContent = modelo.nombre;
+
+      const codigo = document.createElement("p");
+      codigo.textContent = "Código: " + modelo.codigo;
+
+      const descripcion = document.createElement("p");
+      descripcion.textContent =
+        modelo.descripcion || "Sin descripción";
+
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.textContent = "Ver demostración virtual";
+
+      boton.addEventListener("click", () => {
+        detenerSimulacion();
+
+        modeloSeleccionado = modelo;
+
+        $("modeloElegido").textContent =
+          "Modelo seleccionado: " + modelo.nombre;
+
+        $("demo").classList.remove("oculto");
+
+        $("demo").scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+      });
+
+      tarjeta.append(
+        titulo, codigo, descripcion, boton
+      );
+
+      $("catalogo").appendChild(tarjeta);
+    }
+
+  } catch (error) {
+    $("mensaje").textContent = error.message;
+  }
+}
+
+function detenerSimulacion() {
+  if (temporizador !== null) {
+    clearInterval(temporizador);
+    temporizador = null;
+  }
+
+  $("iniciar").disabled = false;
+  $("detener").disabled = true;
+
+  $("movimiento").textContent = "DETENER";
+}
+
+function iniciarSimulacion() {
+  if (!modeloSeleccionado || temporizador !== null) {
+    return;
+  }
+
+  fechaInicio = performance.now();
+
+  $("iniciar").disabled = true;
+  $("detener").disabled = false;
+
+  $("progreso").style.width = "0%";
+
+  function actualizar() {
+    const transcurrido =
+      Math.min(performance.now() - fechaInicio, duracion);
+
+    const fraccion = transcurrido / duracion;
+
+    $("progreso").style.width =
+      (fraccion * 100) + "%";
+
+    $("tiempo").textContent =
+      "Tiempo restante: " +
+      Math.ceil((duracion - transcurrido) / 1000) +
+      " s";
+
+    const indice = Math.min(
+      Math.floor(fraccion * secuencia.length),
+      secuencia.length - 1
+    );
+
+    $("movimiento").textContent = secuencia[indice];
+
+    if (transcurrido >= duracion) {
+      detenerSimulacion();
+      $("movimiento").textContent =
+        "DEMOSTRACIÓN FINALIZADA";
+    }
+  }
+
+  actualizar();
+
+  temporizador = setInterval(actualizar, 100);
+}
+
+$("iniciar").addEventListener(
+  "click",
+  iniciarSimulacion
+);
+
+$("detener").addEventListener(
+  "click",
+  detenerSimulacion
+);
+
+document.addEventListener(
+  "visibilitychange",
+  () => {
+    if (document.hidden) {
+      detenerSimulacion();
+    }
+  }
+);
+
+cargarCatalogo();
+</script>
 </body>
 </html>

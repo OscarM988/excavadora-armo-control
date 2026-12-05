@@ -3,12 +3,12 @@
 
 /*
  * EXCAVADORA-ARMO
- * PRACTICA 4.3 - ADMINISTRACION AWS/RDS
+ * PRACTICA 4.3 - ADMINISTRACION LOCAL
  *
  * API: https://vehiculo-iot.duckdns.org/v43
- * Base: Amazon RDS MySQL
+ * Base: MySQL local
  *
- * Las operaciones autorizadas pueden modificar RDS.
+ * No modifica AWS ni Amazon RDS.
  * No ejecuta movimientos de la excavadora.
  * JWT administrativo solamente en memoria.
  */
@@ -399,7 +399,7 @@
     );
 
     mensaje(
-      "Datos administrativos consultados desde Amazon RDS."
+      "Datos administrativos actualizados desde MySQL local."
     );
   }
 
@@ -408,13 +408,9 @@
   // ==========================================
 
   function actualizarSesion() {
-    // Notificar sin exponer el JWT; habilita botones tras login y revoca al salir.
-    window.dispatchEvent(new CustomEvent('armo:admin-session-v142', {
-      detail: {activa: Boolean(token)}
-    }));
     if ($("estadoSesion")) {
       $("estadoSesion").textContent = token
-        ? "Administrador autenticado · AWS/RDS"
+        ? "Administrador autenticado (local)"
         : "Sesión administrativa sin verificar";
     }
 
@@ -429,10 +425,6 @@
     if ($("adminRecargar")) {
       $("adminRecargar").disabled = !token;
     }
-
-    // ARMO-EDITOR-ADMIN-V6: ocultar el enlace si no hay sesión administrativa.
-    const enlaceEditor = $("adminAbrirEditorDemos");
-    if (enlaceEditor) enlaceEditor.hidden = !token;
   }
 
   function crearAcceso() {
@@ -450,7 +442,7 @@
 
     const titulo = document.createElement("h3");
     titulo.textContent =
-      "Administración · Práctica 4.3";
+      "Administración local · Práctica 4.3";
 
     contenedor.appendChild(titulo);
 
@@ -611,7 +603,6 @@
       asignaciones = [];
 
       mensaje("Sesión administrativa cerrada.");
-      window.location.replace("index.html");
     });
 
     actualizarSesion();
@@ -1050,7 +1041,7 @@
 
       label.htmlFor = "adminIdVehiculo";
       label.textContent =
-        "ID del vehículo existente en Amazon RDS";
+        "ID del vehículo existente en MySQL local";
 
       const input = document.createElement("input");
 
@@ -1079,7 +1070,8 @@
         ".advertencia-admin,.clientes-nota"
       ).forEach(nota => {
         nota.textContent =
-          "Las operaciones autorizadas se realizan en Amazon RDS.";
+          "Los cambios se guardan en MySQL LOCAL " +
+          "de pruebas; no en AWS ni RDS.";
       });
 
       const submit = form.querySelector(
@@ -1088,7 +1080,7 @@
 
       if (submit) {
         submit.textContent =
-          "Guardar en Amazon RDS";
+          "Guardar en MySQL local";
       }
     });
   }
@@ -1097,57 +1089,8 @@
   // INICIALIZAR
   // ==========================================
 
-  // ARMO-EDITOR-ADMIN-V6: solo pasa el JWT por sessionStorage del mismo origen.
-  // El Editor lo verifica de nuevo en FastAPI; nunca se añade a la URL.
-  function enlazarEditorAdministrativo() {
-    const enlace = $("adminAbrirEditorDemos");
-    if (!enlace) return;
-    enlace.addEventListener("click", async evento => {
-      evento.preventDefault();
-      if (!token) {
-        mensaje("Debes iniciar sesión como administrador para abrir el Editor de DEMOS.");
-        return;
-      }
-      enlace.setAttribute("aria-busy", "true");
-      try {
-        // Verificar de nuevo con un recurso administrativo, no confiar en la UI.
-        await solicitar("/admin/clientes");
-        sessionStorage.setItem("armo:editor-admin-v6-handoff", JSON.stringify({
-          rol: "administrador", jwt: token, vence: Date.now() + 120000
-        }));
-        window.location.assign("editor-demos.html");
-      } catch (error) {
-        mensaje("No fue posible acceder al editor: " + error.message);
-      } finally {
-        enlace.removeAttribute("aria-busy");
-      }
-    });
-  }
-
-  // ARMO-ADMIN-API-V142: puente acotado con la sesion administrativa en memoria.
-  // El JWT nunca se copia al DOM, una variable global ni sessionStorage.
-  window.armoAdminDemoApiV142 = function(ruta, opciones = {}) {
-    const metodo = String(opciones.method || 'GET').toUpperCase();
-    const permitido =
-      (metodo === 'GET' && (ruta === '/admin/demo-fisica/estado' || ruta === '/admin/unidades')) ||
-      (metodo === 'POST' && ruta === '/admin/demo-fisica/traspaso-solo-comercial-bloqueado') ||
-      (metodo === 'POST' && /^\/admin\/exhibicion\/unidades\/[1-9]\d*\/(autorizar|revocar)$/.test(ruta));
-    if (!permitido) return Promise.reject(new Error('Ruta administrativa no permitida.'));
-    return solicitar(ruta, {method:metodo, body:opciones.body});
-  };
   function iniciar() {
     crearAcceso();
-    enlazarEditorAdministrativo();
-    // Token de un solo uso transferido tras validación de FastAPI.
-    try {
-      const t = JSON.parse(sessionStorage.getItem("armo:acceso-43-handoff") || "null");
-      sessionStorage.removeItem("armo:acceso-43-handoff");
-      if (t?.rol === "administrador" && typeof t.jwt === "string" && Date.now() < t.vence) {
-        token = t.jwt;
-        actualizarSesion();
-        cargarDatos().catch(e => {token = null; actualizarSesion(); mensaje(e.message);});
-      }
-    } catch (_) {token = null;}
     prepararFormularioDemos43();
     configurarEventos();
 
@@ -1193,40 +1136,5 @@
   } else {
     iniciar();
   }
-
-// Acceso único a Invitados: no crear otro botón que autorice directamente en AWS.
-// La pantalla de Asignaciones muestra el estado de reserva antes de abrir el diálogo.
-(() => {
-  const raiz = document.getElementById('demos');
-  if (!raiz || document.getElementById('armo-admin-fisico-v10')) return;
-  const panel = document.createElement('section');
-  panel.id = 'armo-admin-fisico-v10';
-  panel.style.cssText = 'margin:1rem 0;padding:1rem;border:1px solid #a0aab8;border-radius:12px;';
-  const titulo = document.createElement('h3');
-  titulo.textContent = 'Exhibición física supervisada';
-  const descripcion = document.createElement('p');
-  descripcion.textContent = 'La sesión de un invitado se autoriza desde Asignaciones, solo para unidades de exhibición y si el servidor comprueba la reserva exclusiva y la parada segura. No sustituye el permiso de un comprador.';
-  const irAsignaciones = document.createElement('button');
-  irAsignaciones.type = 'button';
-  irAsignaciones.textContent = 'Ir a Asignaciones / Invitados';
-  const estado = document.createElement('p');
-  estado.setAttribute('role', 'status');
-  estado.textContent = 'Consulta el estado real de la unidad antes de solicitar un turno.';
-  irAsignaciones.addEventListener('click', () => {
-    const boton = document.querySelector('[data-vista="asignaciones"]');
-    if (!boton) {
-      estado.textContent = 'No se encontró la navegación a Asignaciones.';
-      return;
-    }
-    boton.click();
-    const actualizar = document.getElementById('armo-cambio-recargar');
-    if (actualizar && !actualizar.disabled) actualizar.click();
-    const invitado = document.getElementById('armo-cambio-invitar');
-    if (invitado) invitado.focus();
-    estado.textContent = 'En Asignaciones, revisa la reserva y utiliza «Seleccionar invitado / generar código».';
-  });
-  panel.append(titulo, descripcion, irAsignaciones, estado);
-  raiz.prepend(panel);
-})();
 
 })();
