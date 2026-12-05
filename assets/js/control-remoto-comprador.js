@@ -198,7 +198,9 @@
         const nombre=control.nombre;
         if(!nombre){await pausaSostenida(40);continue;}
         // Una sola solicitud en vuelo. La respuesta incluye el STOP del backend.
-        await enviar(nombre,450);
+        await enviar(nombre,200);
+        control.activo=false;
+        break;
       }
     }catch(err){
       mostrar('Joystick detenido: '+err.message,true);
