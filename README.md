@@ -1,6 +1,6 @@
 # ARMO · Control de excavadora
 
-Aplicación estática para el vehículo 1. HTML5, Bootstrap 5.3.3 local, CSS y módulos ES nativos. La interfaz trabaja con la API original de FastAPI. El módulo de control manual está implementado. La ejecución y cancelación de DEMO tienen una condición de habilitación pendiente en el servidor.
+Aplicación estática para el vehículo 1. HTML5, Bootstrap 5.3.3 local, CSS y módulos ES nativos. La interfaz trabaja con la API original de FastAPI. El módulo de control manual está implementado. El operador autenticado puede iniciar y cancelar DEMO desde GitHub Pages.
 
 ## Instalación en Windows
 
@@ -49,11 +49,11 @@ Origen REST https://vehiculo-iot.duckdns.org y socket wss://vehiculo-iot.duckdns
 
 Las direcciones verificadas son AVANZAR, RETROCEDER, GIRAR_IZQUIERDA y GIRAR_DERECHA. Los giros mediante orugas son dos acciones distintas. El catálogo confirma siete acciones secundarias y DETENER con identificador y código 13. DEMO (8) se representa mediante el selector y la operación dedicada del servidor. No se envía como movimiento individual. No se inventan ángulos de giro. La API registra órdenes; no hay telemetría de ejecución física en esta aplicación.
 
-## Condición pendiente para DEMO y limitaciones de control
+## Cancelación verificada y límites del control
 
-En app/services/demo_service.py del commit f88d23e, la salida por cancelación o error llama a ejecutar_movimiento_demo(id_vehiculo, 9). En el catálogo vigente 9 significa EXCAVAR y 13 significa DETENER. El esquema OpenAPI no expone la implementación de EC2. Por ello demoStopVerified inicia en false. Mantén esa configuración hasta que el responsable contraste el código desplegado y compruebe en un entorno aislado que la cancelación **y el error** seleccionan el DETENER activo del vehículo. Tras la comprobación, habilita esa opción y ejecuta las pruebas de DEMO en aislamiento antes de publicar la función. No ejecutes la cancelación real para descubrir qué comando usa.
+El backend selecciona el único comando DETENER activo del vehículo. Para el vehículo 1, EXCAVAR tiene ID 9 y DETENER tiene ID 13. La publicación habilita DEMO mediante `demoStopVerified = true`. En EC2 se verificaron siete pruebas aisladas y una cancelación que produjo `demo_cancelado`, `detener_registrado: true` y DETENER (13) en la consulta posterior del estado. La guía [Pruebas de aceptación](docs/pruebas.md) recoge las pruebas desde Pages.
 
-Un timeout puede ocurrir después de que el servidor reciba una orden. El navegador no garantiza el orden final en el servidor, la entrega durante cierre de pestaña ni una parada física. Ante resultado incierto usa DETENER y verifica externamente el estado antes de recargar y rearmar. La exclusión del cliente es por pestaña; la exclusión entre múltiples operadores y un watchdog físico requieren soporte del backend/dispositivo. Para esta práctica se mantiene desconectado el ESP.
+Un timeout puede ocurrir después de que el servidor reciba una orden. El navegador no garantiza el orden final en el servidor, la entrega durante cierre de pestaña ni una parada física. Ante resultado incierto usa DETENER y verifica externamente el estado antes de recargar y rearmar. La exclusión del cliente es por pestaña; la exclusión entre múltiples operadores y un watchdog físico requieren soporte del backend/dispositivo. En la prueba con el NodeMCU conectado por USB se mantuvieron las salidas desconectadas de la excavadora.
 
 ## GitHub Pages
 
@@ -62,12 +62,12 @@ Un timeout puede ocurrir después de que el servidor reciba una orden. El navega
 3. Abre https://oscarm988.github.io/excavadora-armo-control/ después de que termine el despliegue. Verifica origen HTTPS, rutas relativas, favicon y créditos según docs/pruebas.md. Si aparece la web anterior, comprueba en un perfil nuevo y revisa si el service worker del sitio antiguo controla la subruta.
 4. Para revertir la publicación selecciona la fuente anterior en Pages. Para actualizar Bootstrap conserva su aviso MIT y usa una distribución publicada del proyecto.
 
-Fuentes: [backend](https://github.com/OscarM988/vehiculo_iot_api/tree/f88d23e/app), [servicio de DEMO](https://github.com/OscarM988/vehiculo_iot_api/blob/f88d23e/app/services/demo_service.py), [Bootstrap 5.3.3](https://github.com/twbs/bootstrap/releases/tag/v5.3.3).
+Fuentes: [backend](https://github.com/OscarM988/vehiculo_iot_api/tree/f88d23e/app), [servicio de DEMO](https://github.com/OscarM988/vehiculo_iot_api/blob/a1027dfa3ffd52b7b45cd5a2857915ec14a7f2e3/app/services/demo_service.py), [Bootstrap 5.3.3](https://github.com/twbs/bootstrap/releases/tag/v5.3.3).
 
 ## Distribución en una pantalla
 
-Dirección, Acciones, DEMO y Sesión comparten el área central. Los indicadores, DETENER y los créditos permanecen visibles al cambiar de vista. src/views.js maneja esta navegación local. En teléfonos horizontales los indicadores pasan a una columna lateral. En tamaños extremos o con ampliación de texto se prioriza el acceso al contenido.
+Control, Acciones, DEMO y Sesión comparten el área central. Los indicadores, DETENER y los créditos permanecen visibles al cambiar de vista. src/views.js maneja esta navegación local. En teléfonos horizontales los indicadores pasan a una columna lateral. En tamaños extremos o con ampliación de texto se prioriza el acceso al contenido.
 
 ## Consola de dos joysticks
 
-La vista Control reúne Dirección, los cuatro extras y Brazo. El botón DETENER queda bajo los extras y se mantiene accesible en las demás vistas. Solo un joystick adquiere el control por gesto. Ambos usan el mismo servicio manual. El mapeo del panel derecho conserva el del frontend original: arriba DESCARGAR_PALA, abajo EXCAVAR, izquierda y derecha GIRAR_VEHICULO_IZQUIERDA y GIRAR_VEHICULO_DERECHA. La tarjeta DEMO abre el selector; su ejecución sigue condicionada a la validación del servidor.
+La vista Control reúne Dirección, los cuatro extras y Brazo. El botón DETENER queda bajo los extras y se mantiene accesible en las demás vistas. Solo un joystick adquiere el control por gesto. Ambos usan el mismo servicio manual. El mapeo del panel derecho conserva el del frontend original: arriba DESCARGAR_PALA, abajo EXCAVAR, izquierda y derecha GIRAR_VEHICULO_IZQUIERDA y GIRAR_VEHICULO_DERECHA. La tarjeta DEMO abre el selector. Iniciar requiere sesión, conectividad y un vehículo disponible.
