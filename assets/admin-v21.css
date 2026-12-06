@@ -205,3 +205,25 @@ dialog::backdrop{background:#18332f88}
   body.authenticated #tables{min-height:90px}
   body.authenticated footer{padding-block:2px;font-size:.7rem}
 }
+
+/* V21.5: edición del catálogo en pasos compactos, sin añadir filas al Dashboard. */
+.section-title #view-mode{margin-left:auto}
+#new-model{min-height:32px;padding:4px 9px;font-size:.82rem;flex:none}
+#record-dialog .dialog-head{flex-wrap:wrap}
+#record-dialog .dialog-head h2{flex:1;min-width:0}
+#edit-model{min-height:34px;padding:5px 9px;font-size:.85rem}
+#model-dialog{width:min(500px,calc(100% - 24px));padding:12px;max-height:calc(100dvh - 16px)}
+#model-form{display:grid;gap:7px;margin:0;min-width:0}
+#model-form p{margin:0;overflow-wrap:anywhere}
+#model-form label{display:grid;gap:4px;font-size:.9rem}
+#model-form input,#model-form textarea{font:inherit;width:100%;min-width:0;padding:6px 8px;border:1px solid #83988f;border-radius:7px;background:white;color:var(--brand)}
+#model-form input{min-height:36px}
+#model-form textarea{resize:none}
+.model-step{color:#50645e;font-size:.82rem}
+.model-actions{display:flex;justify-content:space-between;gap:8px}
+.model-actions button,#cancel-model{min-height:36px;padding:5px 10px;font-size:.88rem}
+#model-message{color:#a12622;font-size:.82rem}
+#model-review-row{font-size:.9rem}
+#model-review-row p+p{margin-top:6px}
+@media(max-height:440px){#model-dialog{padding:8px}#model-dialog .dialog-head{margin-bottom:4px}#model-form{gap:5px}}
+@media(max-width:390px){.section-title #view-mode{font-size:.72rem}#new-model{font-size:.76rem;padding-inline:5px}}
