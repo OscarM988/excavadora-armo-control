@@ -65,7 +65,7 @@
     section.columns.forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
     $("record-field").value="0";paintField();$("record-dialog").showModal();
   }
-  function validId(value){return Number.isSafeInteger(Number(value))&&Number(value)>0&&String(value).trim()!=="";}
+  function validId(value){return (typeof value==="number"||typeof value==="string"&&/^[1-9][0-9]*$/.test(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;}
   function closeModel(force=false){
     if(modelSaving&&!force)return;
     modelSaving=false;modelDraft=null;modelStep=0;
@@ -82,7 +82,7 @@
     $("model-back").disabled=modelStep===0||modelSaving;
     $("model-next").disabled=modelSaving;$("cancel-model").disabled=modelSaving;
     $("model-next").textContent=step==="review"?"Guardar modelo":"Siguiente";
-    if(step==="review")$("model-review").textContent=modelDraft.id?"Actualizar el modelo #"+modelDraft.id+". El código y el estado no cambiarán.":"Crear un modelo nuevo en estado inactivo. No se asignará ningún vehículo.";
+    if(step==="review")$("model-review").textContent=modelDraft.id?"Modelo #"+modelDraft.id+" · "+$("model-name").value.trim()+". El código y el estado no cambiarán.":"Código: "+$("model-code").value.trim().toUpperCase()+" · "+$("model-name").value.trim()+". Estado: inactivo."
     $("model-message").textContent="";
   }
   function openModel(row=null){
@@ -146,7 +146,7 @@
     if(step==="desc"&&Array.from($("model-desc").value).length>500){$("model-message").textContent="Máximo 500 caracteres.";return;}
     if(step!=="review"){modelStep++;renderModelStep();return;}
     const body=modelPayload();if(!body)return;if(body.error){$("model-message").textContent=body.error;return;}
-    saveModel(body);
+    return saveModel(body);
   });
   $("model-back").addEventListener("click",()=>{if(modelDraft&&!modelSaving&&modelStep>0){modelStep--;renderModelStep();}});
   $("cancel-model").addEventListener("click",()=>closeModel());
