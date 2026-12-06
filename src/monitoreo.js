@@ -69,6 +69,30 @@ function showHistory(records) {
 }
 
 let loading = false;
+let refreshAfterReconnect = false;
+let socketWasOnline = false;
+let socketIsOnline = false;
+
+export function monitorConnection(status) {
+  const online = status === 'En l\u00ednea';
+  if (online === socketIsOnline) return;
+  socketIsOnline = online;
+
+  if (!online) {
+    stateRevision++;
+    return;
+  }
+
+  const reconnected = socketWasOnline;
+  socketWasOnline = true;
+  if (!reconnected || panel.hidden) return;
+
+  if (loading) {
+    refreshAfterReconnect = true;
+  } else {
+    void refresh();
+  }
+}
 let hasState = false;
 let stateRevision = 0;
 let hasHistory = false;
@@ -131,6 +155,10 @@ async function refresh() {
     ]);
   } finally {
     loading = false;
+    if (refreshAfterReconnect) {
+      refreshAfterReconnect = false;
+      if (socketIsOnline && !panel.hidden) void refresh();
+    }
   }
 }
 

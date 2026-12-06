@@ -131,6 +131,7 @@ el('login').onsubmit=async e=>{
 };
 el('leave').onclick=()=>{release();api.logout();el('authState').textContent='Sesión cerrada';render();};
 connect(value=>{
+  monitorConnection(value);
   online=value==='En línea';indicator('ws',value,online?true:value==='Desconectado'?false:undefined);
   if(!online){release();setState('sin verificar');}else void reconcile();
   render();
@@ -147,4 +148,4 @@ connect(value=>{
 });
 render();void refresh();setInterval(refresh,25000);setInterval(render,1000);
 
-import { receiveMonitorEvent } from './monitoreo.js';
+import { receiveMonitorEvent, monitorConnection } from './monitoreo.js';
