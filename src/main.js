@@ -9,6 +9,7 @@ const el=id=>document.getElementById(id);
 const report=text=>{el('feedback').textContent=text;};
 const labels={MUSICA:'Música',CAMBIAR_VELOCIDAD:'Cambiar velocidad',LUZ_LED:'Luces LED',EXCAVAR:'Excavar',DESCARGAR_PALA:'Descargar pala',GIRAR_VEHICULO_IZQUIERDA:'Orugas · izquierda',GIRAR_VEHICULO_DERECHA:'Orugas · derecha'};
 let commands=new Map(), demos=[], online=false, aws=false, state='sin verificar', demoBusy=false;
+let sessionWasActive=false;
 let cancelRequested=false;
 let revision=0, checking=false, loginBusy=false;
 const idle=()=>['sin_ejecucion','finalizado','cancelado'].includes(state);
@@ -17,6 +18,14 @@ const control=new Control(api.move,ready,report,render);
 const allowed=name=>ready() && !control.stopping && !control.uncertain && (!name || commands.has(name));
 function render() {
   const logged=api.logged(), busy=Boolean(control.pending || control.stopping);
+  if (logged !== sessionWasActive) {
+    sessionWasActive = logged;
+    const message = logged ? 'Sesión de operador activa.' : 'Inicia sesión para controlar.';
+    if (logged || el('feedback').textContent === 'Sesión de operador activa.') report(message);
+    if (!logged && el('authState').textContent === 'Sesión iniciada') {
+      el('authState').textContent = 'La sesión terminó. Vuelve a entrar.';
+    }
+  }
   for(const id of ['pad','arm']) el(id).setAttribute('aria-disabled',String(!allowed()));
   for(const button of document.querySelectorAll('[data-extra]')) button.disabled=button.dataset.extra==='DEMO' ? !commands.has('DEMO') : !allowed(button.dataset.extra) || busy || Boolean(owner);
   for(const b of el('extras').children) b.disabled=!allowed() || busy;
