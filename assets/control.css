@@ -41,3 +41,9 @@ nav,.views{grid-column:2}.control-status{grid-column:1/-1;grid-template-columns:
 .control-status:has(#stopSlot:empty){display:block;text-align:center}#stopSlot:empty{display:none}
 @media(max-width:480px){#direccion:not([hidden]){padding:.35rem;gap:.25rem;grid-template-columns:1fr 1fr 1fr}.tiles{gap:.15rem}.tiles button{font-size:.65rem;min-height:44px}}
 @media(max-height:500px) and (orientation:landscape){#direccion:not([hidden]){padding:.25rem;gap:.25rem}#direccion .joy{width:min(100%,30dvh)}.tiles button{min-height:44px;line-height:1.02}.stick output{min-height:1.3em}#direccion h2{margin-bottom:.15em}#stopCenter .stop{margin-top:.15rem;min-height:44px}}
+
+/* Usar la flecha nativa del navegador en el selector de DEMO. */
+#demo.form-select {
+    appearance: auto;
+    background-image: none;
+}
