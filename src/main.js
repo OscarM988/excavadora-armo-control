@@ -145,3 +145,5 @@ connect(value=>{
   if(Object.hasOwn(states,event.tipo)){setState(states[event.tipo]);if(!idle()) release();}
 });
 render();void refresh();setInterval(refresh,25000);setInterval(render,1000);
+
+import './monitoreo.js';

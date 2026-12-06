@@ -49,3 +49,6 @@ export async function cancel() {
   const r=await request(routes.cancel,{write:true,auth:true});
   if(r?.id_vehiculo!==vehicle || r.estado!=='cancelando') throw new Error('Cancelación sin confirmar.');
 }
+
+export const readVehicleState = () => request(routes.lastState);
+export const readVehicleHistory = () => request(routes.history);
