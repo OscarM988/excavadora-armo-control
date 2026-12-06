@@ -1,0 +1,41 @@
+:root{color-scheme:light;font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#18302d;background:#f4f5f1;--brand:#18332f;--line:#d2d9d0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+.shell{max-width:1120px;margin:auto;padding-inline:20px}
+header{background:var(--brand);color:white}
+.mast{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.08em}
+h1{font-size:clamp(1.2rem,3vw,1.7rem);margin:0}
+nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:18px}
+nav a,nav span{padding:9px 15px;border:1px solid var(--line);border-radius:8px}
+nav a{color:var(--brand);text-decoration:none;background:white}
+nav span{background:var(--brand);color:white}
+.panel,.table-panel,.metric{background:white;border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.eyebrow{font-size:.75rem;letter-spacing:.08em;font-weight:700;color:#46665d}
+h2{font-size:1.35rem;margin:0 0 12px}
+h3{font-size:1.05rem;margin:0 0 12px}
+form{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+label{display:grid;gap:4px;flex:1 1 220px}
+input,button{font:inherit;border-radius:7px;padding:10px 12px;min-height:44px}
+input{width:100%;border:1px solid #83988f;background:#fff;color:#18302d}
+button{border:1px solid var(--brand);background:var(--brand);color:white;cursor:pointer;font-weight:650}
+button.secondary{background:white;color:var(--brand)}
+button:disabled{opacity:.55;cursor:not-allowed}
+:focus-visible{outline:3px solid #618caa;outline-offset:3px}
+#session-actions{display:flex;gap:10px;flex-wrap:wrap}
+#status{min-height:1.5em;margin-bottom:0}
+#status[data-error=true]{color:#a12622}
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.section-title span{font-size:.85rem;color:#46665d}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.metric{padding:14px}
+.metric strong{display:block;font-size:1.65rem}
+.metric span{font-size:.9rem;color:#46665d}
+.table-wrap{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem;text-align:left}
+th,td{padding:10px;border-bottom:1px solid #e2e7e0;overflow-wrap:anywhere;max-width:420px}
+th{background:#edf1eb}
+.table-panel p{margin:8px 0}
+footer{padding-block:12px 24px;font-size:.85rem;color:#50645e}
+@media(max-width:560px){.shell{padding-inline:12px}.panel,.table-panel{padding:14px}form button{width:100%}.mast{align-items:flex-start}}
