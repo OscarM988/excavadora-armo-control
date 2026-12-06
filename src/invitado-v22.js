@@ -17,7 +17,7 @@ function paintDesc(){
  $("description").textContent=chars.slice(part*size,(part+1)*size).join("");
  $("desc-pager").hidden=total===1;$("desc-page").textContent=(part+1)+" / "+total;$("desc-prev").disabled=part===0;$("desc-next").disabled=part>=total-1;
 }
-function choose(){resetPreview();part=0;const i=Number($("model").value);selected=Number.isInteger(i)&&i>=0&&i<models.length?models[i]:null;
+function choose(){resetPreview();part=0;const raw=$("model").value,i=Number(raw);selected=/^(0|[1-9][0-9]*)$/.test(raw)&&Number.isSafeInteger(i)&&i<models.length?models[i]:null;
  if(!selected){$("catalog").hidden=true;return;} $("catalog").hidden=false;$("code").textContent=selected.code;$("count").textContent=String(models.length);paintDesc();
 }
 async function load(){
@@ -46,5 +46,6 @@ $("stop").addEventListener("click",()=>stop());
 $("refresh").addEventListener("click",load);
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&timer!==null)stop();});
 window.addEventListener("pagehide",()=>{serial++;if(controller)controller.abort();clear();$("refresh").disabled=false;});
+window.addEventListener("pageshow",event=>{if(event.persisted)load();});
 load();
 })();
