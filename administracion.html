@@ -7,8 +7,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://vehiculo-iot.duckdns.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ARMO · Administración</title>
 <link rel="icon" href="./assets/armo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/admin-v21.css?v=4">
-<script src="./src/admin-v21.js?v=3" defer></script>
+<link rel="stylesheet" href="./assets/admin-v21.css?v=5">
+<script src="./src/admin-v21.js?v=5" defer></script>
 </head>
 <body>
 <header><div class="shell mast"><div class="brand"><img src="./assets/armo.svg" alt="" width="40" height="40"> ARMO</div><h1>Administración</h1></div></header>
@@ -17,7 +17,7 @@
 <section class="panel session-panel">
 <p class="eyebrow">PLATAFORMA COMERCIAL IOT · API 4.3</p>
 <h2>Acceso administrativo</h2>
-<p class="login-help">Usa tu correo y contraseña administrativos, no la cuenta del operador. Este módulo permite consultar registros; no ejecuta movimientos ni cambia asignaciones.</p>
+<p class="login-help">Usa tu correo y contraseña administrativos, no la cuenta del operador. Consulta y gestiona el catálogo de modelos. No ejecuta movimientos ni cambia asignaciones.</p>
 <form id="admin-login">
 <label for="email">Correo administrativo<input id="email" type="email" autocomplete="username" required maxlength="254"></label>
 <label for="password">Contraseña<input id="password" type="password" autocomplete="current-password" required maxlength="256"></label>
@@ -41,10 +41,10 @@
 </nav>
 <label class="compact-menu" for="view-select">Sección<select id="view-select">
 <option value="overview">Dashboard</option><option value="0">Modelos</option><option value="1">Vehículos</option><option value="2">Clientes</option><option value="3">Asignaciones</option><option value="4">Demostraciones</option><option value="5">Auditoría</option>
-</select></label><p class="sidebar-note">Modo consulta · API 4.3</p>
+</select></label><p class="sidebar-note">Administración · API 4.3</p>
 </aside>
 <div class="admin-content">
-<div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span>Solo consulta</span></div>
+<div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span id="view-mode">Solo consulta</span><button id="new-model" type="button" hidden>Nuevo modelo</button></div>
 <section id="overview">
 <p class="overview-note">Selecciona una categoría para revisar los registros devueltos por la API.</p>
 <div class="summary" id="summary"></div>
@@ -60,11 +60,23 @@
 </section>
 </main>
 <dialog id="record-dialog" aria-labelledby="record-title">
-<div class="dialog-head"><h2 id="record-title">Detalle del registro</h2><button id="close-record" type="button" class="secondary">Cerrar</button></div>
+<div class="dialog-head"><h2 id="record-title">Detalle del registro</h2><button id="edit-model" type="button" hidden>Editar</button><button id="close-record" type="button" class="secondary">Cerrar</button></div>
 <label for="record-field">Campo<select id="record-field"></select></label>
 <p id="field-value"></p>
 <div id="field-pagination" class="pager" hidden><button id="previous-field-part" type="button" class="secondary" aria-label="Fragmento anterior">‹</button><span id="field-page" aria-live="polite"></span><button id="next-field-part" type="button" class="secondary" aria-label="Fragmento siguiente">›</button></div>
 </dialog>
-<footer class="shell">EXCAVADORA-ARMO · V21 · Módulo administrativo de consulta</footer>
+<dialog id="model-dialog" aria-labelledby="model-title">
+<div class="dialog-head"><h2 id="model-title">Modelo</h2><button id="cancel-model" class="secondary" type="button">Cancelar</button></div>
+<form id="model-form">
+<p id="model-step" class="model-step"></p>
+<div id="model-code-row"><label for="model-code">Código<input id="model-code" maxlength="40" autocomplete="off"></label></div>
+<div id="model-name-row" hidden><label for="model-name">Nombre<input id="model-name" maxlength="100" autocomplete="off"></label></div>
+<div id="model-desc-row" hidden><label for="model-desc">Descripción (opcional)<textarea id="model-desc" maxlength="500" rows="2"></textarea></label></div>
+<div id="model-review-row" hidden><p id="model-review"></p><p>Confirma únicamente si revisaste los datos. Se guardarán en el catálogo real.</p></div>
+<p id="model-message" role="status" aria-live="polite"></p>
+<div class="model-actions"><button id="model-back" class="secondary" type="button">Anterior</button><button id="model-next" type="submit">Siguiente</button></div>
+</form>
+</dialog>
+<footer class="shell">EXCAVADORA-ARMO · V21.5 · Administración</footer>
 </body>
 </html>

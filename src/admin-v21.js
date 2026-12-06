@@ -12,11 +12,12 @@
   ];
   let token = null, generation = 0, controller = null;
   let records = [], view = "overview", page = 0, pageSize = 4, selectedRecord = null, part = 0;
+  let modelDraft=null, modelStep=0, modelSaving=false;
   const menu = Array.from($("admin-menu").querySelectorAll("button[data-view]"));
   const allowed = new Set(sections.map(s=>s.path));
   function node(tag,value){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e;}
   function status(message,error=false){$("status").textContent=message;$("status").dataset.error=String(error);}
-  function clean(){ closeRecord();page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
+  function clean(){ closeModel(true);closeRecord();$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
   function reset(message,error=false){
     generation++;
     if(controller)controller.abort();
@@ -59,10 +60,99 @@
   function openRecord(section,row){
     if(!token)return;
     selectedRecord={section,row};part=0;
+    $("edit-model").hidden=section!==sections[0]||!validId(row.id_modelo);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
     section.columns.forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
     $("record-field").value="0";paintField();$("record-dialog").showModal();
   }
+  function validId(value){return (typeof value==="number"||typeof value==="string"&&/^[1-9][0-9]*$/.test(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;}
+  function closeModel(force=false){
+    if(modelSaving&&!force)return;
+    modelSaving=false;modelDraft=null;modelStep=0;
+    if($("model-dialog").open)$("model-dialog").close();
+    for(const id of ["model-code","model-name","model-desc"])$(id).value="";
+    $("model-message").textContent="";$("model-review").textContent="";
+  }
+  function modelSteps(){return modelDraft?.id?["name","desc","review"]:["code","name","desc","review"];}
+  function renderModelStep(){
+    if(!modelDraft)return;
+    const steps=modelSteps(),step=steps[modelStep];
+    for(const field of ["code","name","desc","review"])$("model-"+field+"-row").hidden=step!==field;
+    $("model-step").textContent="Paso "+(modelStep+1)+" de "+steps.length;
+    $("model-back").disabled=modelStep===0||modelSaving;
+    $("model-next").disabled=modelSaving;$("cancel-model").disabled=modelSaving;
+    $("model-next").textContent=step==="review"?"Guardar modelo":"Siguiente";
+    if(step==="review")$("model-review").textContent=modelDraft.id?"Modelo #"+modelDraft.id+" · "+$("model-name").value.trim()+". El código y el estado no cambiarán.":"Código: "+$("model-code").value.trim().toUpperCase()+" · "+$("model-name").value.trim()+". Estado: inactivo."
+    $("model-message").textContent="";
+  }
+  function openModel(row=null){
+    if(!token||view!=="0"||records[0]?.error||!records[0]||modelSaving)return;
+    if(row&&(!validId(row.id_modelo)||!records[0].rows.includes(row)))return;
+    closeRecord();closeModel(true);
+    modelDraft={id:row?Number(row.id_modelo):null,original:row?{nombre:row.nombre,descripcion:row.descripcion}:null};
+    $("model-title").textContent=row?"Editar modelo #"+modelDraft.id:"Nuevo modelo";
+    $("model-code").value=row?String(row.codigo??""):"";
+    $("model-name").value=row?String(row.nombre??""):"";
+    $("model-desc").value=row?String(row.descripcion??""):"";
+    renderModelStep();$("model-dialog").showModal();
+  }
+  function modelPayload(){
+    if(!modelDraft)return null;
+    const code=$("model-code").value.trim().toUpperCase(),name=$("model-name").value.trim(),desc=$("model-desc").value;
+    if(!modelDraft.id&&(!/^[A-Z0-9_-]{1,40}$/.test(code)))return {error:"El código debe tener 1 a 40 letras, números, guiones o guiones bajos."};
+    if(!name||Array.from(name).length>100)return {error:"El nombre debe tener entre 1 y 100 caracteres."};
+    if(Array.from(desc).length>500)return {error:"La descripción admite hasta 500 caracteres."};
+    if(!modelDraft.id){
+      if(records[0].rows.some(r=>String(r.codigo??"").toUpperCase()===code))return {error:"Ese código ya existe en el catálogo consultado."};
+      return {codigo:code,nombre:name,descripcion:desc,activo:false};
+    }
+    const body={};
+    if(name!==String(modelDraft.original.nombre??""))body.nombre=name;
+    if(desc!==String(modelDraft.original.descripcion??""))body.descripcion=desc;
+    return Object.keys(body).length?body:{error:"No hay cambios para guardar."};
+  }
+  async function saveModel(body){
+    if(!token||!modelDraft||modelSaving||view!=="0")return;
+    const id=modelDraft.id,ctx=begin();
+    const path=id?"/admin/modelos/"+id:"/admin/modelos";
+    modelSaving=true;$("model-back").disabled=true;$("model-next").disabled=true;$("cancel-model").disabled=true;
+    $("model-message").textContent="Guardando…";
+    let message="",problem=false;
+    try{
+      const response=await fetch(API+path,{method:id?"PUT":"POST",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
+      if(ctx.id!==generation)return;
+      if([401,403].includes(response.status)){reset("Sesión no autorizada. Vuelve a entrar y consulta el catálogo antes de intentar guardar.",true);return;}
+      if(!response.ok){message="Guardado no confirmado (HTTP "+response.status+"). Revisa el catálogo antes de reintentar.";problem=true;}
+      else{
+        const data=await response.json();
+        if(ctx.id!==generation)return;
+        if(id&&Number.isInteger(data?.actualizados)&&data.actualizados>=0)message=data.actualizados?"Modelo actualizado según la API.":"La API no informó filas modificadas. Revisa el registro.";
+        else if(!id&&validId(data?.id_modelo))message="Modelo #"+Number(data.id_modelo)+" registrado como inactivo según la API.";
+        else{message="Respuesta de guardado no reconocida. Revisa el catálogo antes de reintentar.";problem=true;}
+      }
+    }catch(error){if(ctx.id!==generation)return;message="Resultado de guardado incierto. Revisa el catálogo; no se repetirá automáticamente.";problem=true;}
+    if(ctx.id!==generation)return;
+    closeModel(true);await load();
+    if(token&&records.length&&view==="0"){
+      if(records[0]?.error){message+=" No fue posible actualizar la lista; consulta de nuevo antes de guardar.";problem=true;}
+      status(message,problem);
+    }
+  }
+  $("model-form").addEventListener("submit",event=>{
+    event.preventDefault();if(!modelDraft||!token||modelSaving)return;
+    const step=modelSteps()[modelStep];
+    if(step==="code"&&!/^[A-Za-z0-9_-]{1,40}$/.test($("model-code").value.trim())){$("model-message").textContent="Código inválido: usa 1 a 40 letras, números, guiones o guiones bajos.";return;}
+    if(step==="name"&&(!$("model-name").value.trim()||Array.from($("model-name").value.trim()).length>100)){$("model-message").textContent="Escribe un nombre válido (1 a 100 caracteres).";return;}
+    if(step==="desc"&&Array.from($("model-desc").value).length>500){$("model-message").textContent="Máximo 500 caracteres.";return;}
+    if(step!=="review"){modelStep++;renderModelStep();return;}
+    const body=modelPayload();if(!body)return;if(body.error){$("model-message").textContent=body.error;return;}
+    return saveModel(body);
+  });
+  $("model-back").addEventListener("click",()=>{if(modelDraft&&!modelSaving&&modelStep>0){modelStep--;renderModelStep();}});
+  $("cancel-model").addEventListener("click",()=>closeModel());
+  $("model-dialog").addEventListener("cancel",event=>{event.preventDefault();closeModel();});
+  $("new-model").addEventListener("click",()=>openModel());
+  $("edit-model").addEventListener("click",()=>{if(selectedRecord?.section===sections[0])openModel(selectedRecord.row);});
   function capacity(){
     const height=$("tables").clientHeight;
     return height>0?Math.max(1,Math.min(12,Math.floor((height-52)/44))):4;
@@ -101,6 +191,7 @@
   function paintDetail(){
     $("tables").replaceChildren();$("pagination").hidden=true;
     const i=Number(view),entry=records[i],section=sections[i];
+    $("new-model").hidden=view!=="0"||!entry||Boolean(entry.error);
     if(!section||!entry){$("record-count").textContent="Consulta no disponible.";return;}
     if(entry.error){$("record-count").textContent="Consulta no disponible.";$("record-filter").disabled=true;$("clear-filter").disabled=true;paint(section,[],entry.error);return;}
     $("record-filter").disabled=false;$("clear-filter").disabled=false;
@@ -120,6 +211,7 @@
     for(const button of menu){if(button.dataset.view===view)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");}
     const overview=view==="overview";$("overview").hidden=!overview;$("detail").hidden=overview;
     $("view-title").textContent=overview?"Dashboard":sections[Number(view)].title;
+    $("new-model").hidden=true;$("view-mode").textContent=view==="0"?"Catálogo":"Solo consulta";
     if(overview)paintOverview();else paintDetail();
     if(focus)$("view-title").focus();
   }
