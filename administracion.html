@@ -7,8 +7,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://vehiculo-iot.duckdns.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ARMO · Administración</title>
 <link rel="icon" href="./assets/armo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/admin-v21.css">
-<script src="./src/admin-v21.js" defer></script>
+<link rel="stylesheet" href="./assets/admin-v21.css?v=2">
+<script src="./src/admin-v21.js?v=2" defer></script>
 </head>
 <body>
 <header><div class="shell mast"><div class="brand"><img src="./assets/armo.svg" alt="" width="40" height="40"> ARMO</div><h1>Administración</h1></div></header>
@@ -27,9 +27,34 @@
 <p id="status" role="status" aria-live="polite">Sesión administrativa sin verificar.</p>
 </section>
 <section id="dashboard" hidden aria-label="Registros administrativos">
-<div class="section-title"><h2>Resumen de registros</h2><span>Solo consulta</span></div>
+<div class="admin-layout">
+<aside class="admin-sidebar">
+<h2>Administración</h2>
+<nav id="admin-menu" aria-label="Secciones administrativas">
+<button type="button" data-view="overview" aria-current="page">Dashboard</button>
+<button type="button" data-view="0">Modelos</button>
+<button type="button" data-view="1">Vehículos</button>
+<button type="button" data-view="2">Clientes</button>
+<button type="button" data-view="3">Asignaciones</button>
+<button type="button" data-view="4">Demostraciones</button>
+<button type="button" data-view="5">Auditoría</button>
+</nav>
+<p class="sidebar-note">Modo consulta · API 4.3</p>
+</aside>
+<div class="admin-content">
+<div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span>Solo consulta</span></div>
+<section id="overview">
+<p class="overview-note">Selecciona una categoría para revisar los registros devueltos por la API.</p>
 <div class="summary" id="summary"></div>
+<div id="assignment-summary" class="panel"></div>
+</section>
+<section id="detail" hidden>
+<div class="filter-bar"><label for="record-filter">Buscar en esta sección<input id="record-filter" type="search" maxlength="120" placeholder="Filtrar registros" autocomplete="off"></label><button id="clear-filter" type="button" class="secondary">Limpiar</button></div>
+<p id="record-count" role="status"></p>
 <div id="tables"></div>
+</section>
+</div>
+</div>
 </section>
 </main>
 <footer class="shell">EXCAVADORA-ARMO · V21 · Módulo administrativo de consulta</footer>
