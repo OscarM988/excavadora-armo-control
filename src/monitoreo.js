@@ -137,8 +137,37 @@ async function refresh() {
 document.querySelector('nav [aria-controls="monitoreo"]')
   .addEventListener('click', () => queueMicrotask(refresh));
 
+function showDemoStep(event) {
+  const movement = event.movimiento;
+  if (movement?.id_vehiculo !== vehicle || movement.origen !== 'DEMO') return;
+  if (!Number.isSafeInteger(event.id_demo) || event.id_demo < 1) return;
+  if (!Number.isSafeInteger(event.orden) || event.orden < 1) return;
+  if (typeof movement.comando !== 'string' || !movement.comando.trim()) return;
+  if (!Number.isSafeInteger(movement.codigo)) return;
+
+  const timestamp = event.fecha_hora;
+  if (typeof timestamp !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(timestamp)) {
+    return;
+  }
+
+  command.textContent = movement.comando;
+  detail.textContent = [
+    `DEMO ${event.id_demo}, paso ${event.orden}`,
+    `C\u00f3digo ${movement.codigo}`,
+    `Hora del evento: ${timestamp.replace('T', ' ')}`
+  ].join(' \u00b7 ');
+
+  stateRevision++;
+  hasState = true;
+}
+
 export function receiveMonitorEvent(event) {
   if (event?.id_vehiculo !== vehicle) return;
+  if (event.tipo === 'demo_movimiento') {
+    showDemoStep(event);
+    return;
+  }
   if (event.tipo !== 'estado_inicial' && event.tipo !== 'movimiento_individual') return;
 
   try {
