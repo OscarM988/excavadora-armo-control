@@ -131,10 +131,12 @@ el('login').onsubmit=async e=>{
 };
 el('leave').onclick=()=>{release();api.logout();el('authState').textContent='Sesión cerrada';render();};
 connect(value=>{
+  monitorConnection(value);
   online=value==='En línea';indicator('ws',value,online?true:value==='Desconectado'?false:undefined);
   if(!online){release();setState('sin verificar');}else void reconcile();
   render();
 },event=>{
+  receiveMonitorEvent(event);
   if(event.tipo==='movimiento_individual' && typeof event.movimiento?.comando==='string') {
     report('Evento de la API · '+event.movimiento.comando);
   }
@@ -145,3 +147,5 @@ connect(value=>{
   if(Object.hasOwn(states,event.tipo)){setState(states[event.tipo]);if(!idle()) release();}
 });
 render();void refresh();setInterval(refresh,25000);setInterval(render,1000);
+
+import { receiveMonitorEvent, monitorConnection } from './monitoreo.js';
