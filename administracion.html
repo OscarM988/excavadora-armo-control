@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://vehiculo-iot.duckdns.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ARMO · Administración</title>
+<link rel="icon" href="./assets/armo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./assets/admin-v21.css">
+<script src="./src/admin-v21.js" defer></script>
+</head>
+<body>
+<header><div class="shell mast"><div class="brand"><img src="./assets/armo.svg" alt="" width="40" height="40"> ARMO</div><h1>Administración</h1></div></header>
+<main class="shell">
+<nav aria-label="Navegación"><a href="./index.html">Volver a control y monitoreo</a><span aria-current="page">Administración</span></nav>
+<section class="panel">
+<p class="eyebrow">PLATAFORMA COMERCIAL IOT · API 4.3</p>
+<h2>Acceso administrativo</h2>
+<p>Usa tu correo y contraseña administrativos, no la cuenta del operador. Este módulo permite consultar registros; no ejecuta movimientos ni cambia asignaciones.</p>
+<form id="admin-login">
+<label for="email">Correo administrativo<input id="email" type="email" autocomplete="username" required maxlength="254"></label>
+<label for="password">Contraseña<input id="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+<button id="enter" type="submit">Iniciar sesión administrativa</button>
+</form>
+<div id="session-actions" hidden><button id="refresh" type="button">Actualizar datos</button><button id="logout" type="button" class="secondary">Cerrar sesión</button></div>
+<p id="status" role="status" aria-live="polite">Sesión administrativa sin verificar.</p>
+</section>
+<section id="dashboard" hidden aria-label="Registros administrativos">
+<div class="section-title"><h2>Resumen de registros</h2><span>Solo consulta</span></div>
+<div class="summary" id="summary"></div>
+<div id="tables"></div>
+</section>
+</main>
+<footer class="shell">EXCAVADORA-ARMO · V21 · Módulo administrativo de consulta</footer>
+</body>
+</html>
