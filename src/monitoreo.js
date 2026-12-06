@@ -7,6 +7,10 @@ const command = document.getElementById('monitor-comando');
 const detail = document.getElementById('monitor-detalle');
 const body = document.getElementById('monitor-filas');
 
+const stateStatus = document.createElement('small');
+stateStatus.setAttribute('role', 'status');
+detail.after(stateStatus);
+
 const historyStatus = document.createElement('p');
 historyStatus.setAttribute('role', 'status');
 body.closest('table').after(historyStatus);
@@ -66,29 +70,64 @@ function showHistory(records) {
 
 let loading = false;
 let hasState = false;
+let stateRevision = 0;
 let hasHistory = false;
+
+
+let historyRequest = null;
+let historyPending = false;
+let historyTimer = null;
+
+function requestHistory() {
+  if (panel.hidden) return;
+  if (historyRequest) {
+    historyPending = true;
+    return historyRequest;
+  }
+
+  historyRequest = readVehicleHistory().then(records => {
+  showHistory(records);
+  hasHistory = true;
+}).catch(error => {
+  historyStatus.textContent = `Error al actualizar el historial. ${error.message}`;
+}).finally(() => {
+    historyRequest = null;
+    if (historyPending) {
+      historyPending = false;
+      scheduleHistory();
+    }
+  });
+  return historyRequest;
+}
+
+function scheduleHistory() {
+  if (panel.hidden || historyTimer !== null) return;
+  historyTimer = setTimeout(() => {
+    historyTimer = null;
+    if (!panel.hidden) void requestHistory();
+  }, 200);
+}
 
 async function refresh() {
   if (loading || panel.hidden) return;
   loading = true;
+  const revisionAtStart = stateRevision;
   if (!hasState) command.textContent = 'Cargando estado…';
   if (!hasHistory) body.replaceChildren();
   historyStatus.textContent = 'Consultando historial…';
   try {
     await Promise.all([
       readVehicleState().then(state => {
+        if (revisionAtStart !== stateRevision) return;
         showState(state);
+        stateStatus.textContent = '';
         hasState = true;
       }).catch(error => {
+        if (revisionAtStart !== stateRevision) return;
         if (!hasState) command.textContent = 'Estado sin verificar';
-        detail.textContent = `Error al actualizar el estado. ${error.message}`;
+        stateStatus.textContent = `Error al actualizar el estado por REST. ${error.message}`;
       }),
-      readVehicleHistory().then(records => {
-        showHistory(records);
-        hasHistory = true;
-      }).catch(error => {
-        historyStatus.textContent = `Error al actualizar el historial. ${error.message}`;
-      })
+      requestHistory()
     ]);
   } finally {
     loading = false;
@@ -97,3 +136,26 @@ async function refresh() {
 
 document.querySelector('nav [aria-controls="monitoreo"]')
   .addEventListener('click', () => queueMicrotask(refresh));
+
+export function receiveMonitorEvent(event) {
+  if (event?.id_vehiculo !== vehicle) return;
+  if (event.tipo !== 'estado_inicial' && event.tipo !== 'movimiento_individual') return;
+
+  try {
+    showState(event.estado);
+  } catch {
+    return;
+  }
+
+  stateRevision++;
+  hasState = true;
+
+  const movement = event.movimiento;
+  if (event.tipo === 'movimiento_individual' &&
+      movement?.id_vehiculo === vehicle &&
+      movement.persistido === true &&
+      movement.codigo === event.estado.codigo &&
+      movement.comando === event.estado.comando) {
+    scheduleHistory();
+  }
+}

@@ -135,6 +135,7 @@ connect(value=>{
   if(!online){release();setState('sin verificar');}else void reconcile();
   render();
 },event=>{
+  receiveMonitorEvent(event);
   if(event.tipo==='movimiento_individual' && typeof event.movimiento?.comando==='string') {
     report('Evento de la API · '+event.movimiento.comando);
   }
@@ -146,4 +147,4 @@ connect(value=>{
 });
 render();void refresh();setInterval(refresh,25000);setInterval(render,1000);
 
-import './monitoreo.js';
+import { receiveMonitorEvent } from './monitoreo.js';
