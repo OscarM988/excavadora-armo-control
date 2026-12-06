@@ -7,13 +7,14 @@
     {title:"Vehículos",path:"/admin/unidades",columns:[["ID unidad","id_unidad"],["Identificador","identificador"],["Modelo","modelo"],["Estado comercial","estado_comercial"]],extra:[["ID vehículo","id_vehiculo"],["Nombre del vehículo","vehiculo"],["ID modelo","id_modelo"],["Fecha de registro","fecha_registro"]]},
     {title:"Clientes",path:"/admin/clientes",columns:[["ID","id_usuario"],["Nombre","nombre"],["Correo","correo"],["Activo","activo"]]},
     {title:"Asignaciones",path:"/admin/asignaciones",columns:[["Unidad comercial","identificador"],["Cliente","cliente"],["Inicio","fecha_inicio"],["Estado","estado"]],extra:[["ID asignación","id_asignacion"],["ID vehículo","id_vehiculo"],["ID cliente","id_cliente"],["Fin","fecha_fin"],["Observaciones","observaciones"]]},
-    {title:"Demostraciones",path:"/admin/demos",columns:[["ID","id_demo"],["Nombre","nombre"],["Vehículo",r=>r.vehiculo??r.id_vehiculo],["Activo","activo"]]},
+    {title:"Demostraciones",path:"/admin/demos",columns:[["ID","id_demo"],["Nombre","nombre"],["Vehículo",r=>r.vehiculo??r.id_vehiculo],["Activo","activo"]],extra:[["ID vehículo","id_vehiculo"],["Descripción","descripcion"]]},
     {title:"Auditoría (hasta 50)",path:"/admin/auditoria?limite=50",columns:[["Fecha","fecha_hora"],["Actor","actor"],["Acción","accion"],["Recurso","recurso"],["Resultado","resultado"]]}
   ];
   let token = null, generation = 0, controller = null;
   let records = [], view = "overview", page = 0, pageSize = 4, selectedRecord = null, part = 0;
   let modelDraft=null, modelStep=0, modelSaving=false;
   let clientOpen=false,clientStep=0,clientSaving=false;
+  let demoRead=null,demoReadSerial=0,demoRows=[],demoPage=0;
   const menu = Array.from($("admin-menu").querySelectorAll("button[data-view]"));
   const allowed = new Set(sections.map(s=>s.path));
   function node(tag,value){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e;}
@@ -46,6 +47,7 @@
   function cellValue(row,field){const value=typeof field==="function"?field(row):row[field];return field==="activo"&&(value===1||value==="1")?"Sí":field==="activo"&&(value===0||value==="0")?"No":display(value);}
   function normalize(value){return String(value).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();}
   function closeRecord(){
+    closeDemo();
     if($("record-dialog").open)$("record-dialog").close();
     selectedRecord=null;part=0;$("record-field").replaceChildren();$("field-value").textContent="";
   }
@@ -64,11 +66,58 @@
     if(!token)return;
     selectedRecord={section,row};part=0;
     $("edit-model").hidden=section!==sections[0]||!validId(row.id_modelo);
+    $("read-demo").hidden=section!==sections[4]||!validId(row.id_demo);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
     detailColumns(section).forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
     $("record-field").value="0";paintField();$("record-dialog").showModal();
   }
   function validId(value){return (typeof value==="number"||typeof value==="string"&&/^[1-9][0-9]*$/.test(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;}
+  function closeDemo(){
+    demoReadSerial++;
+    if(demoRead)demoRead.abort();
+    demoRead=null;demoRows=[];demoPage=0;
+    if($("demo-dialog").open)$("demo-dialog").close();
+    $("demo-fields").replaceChildren();$("demo-message").textContent="";$("demo-page").textContent="";$("demo-pager").hidden=true;
+  }
+  function paintDemo(){
+    $("demo-fields").replaceChildren();
+    $("demo-pager").hidden=demoRows.length===0;
+    $("demo-page").textContent=demoRows.length?(demoPage+1)+" / "+demoRows.length:"";
+    $("demo-prev").disabled=demoPage===0;$("demo-next").disabled=demoPage>=demoRows.length-1;
+    if(!demoRows.length)return;
+    const row=demoRows[demoPage];
+    for(const [label,field] of [["Orden","orden"],["Comando registrado","id_comando"],["Duración registrada (ms)","duracion_ms"],["Pausa registrada (ms)","pausa_ms"]]){
+      const pair=node("div"),term=node("dt",label),value=node("dd",display(row[field]));pair.append(term,value);$("demo-fields").append(pair);
+    }
+  }
+  async function readDemo(){
+    if(!token||view!=="4"||selectedRecord?.section!==sections[4]||!validId(selectedRecord.row.id_demo))return;
+    const row=selectedRecord.row;
+    if(records[4]?.error||!records[4]?.rows.includes(row))return;
+    const id=Number(row.id_demo);closeRecord();
+    const serial=++demoReadSerial,session=generation,ctrl=new AbortController();demoRead=ctrl;
+    $("demo-title").textContent="Secuencia registrada · DEMO #"+id;$("demo-message").textContent="Consultando…";
+    $("demo-dialog").showModal();
+    try{
+      const response=await fetch(API+"/admin/demos/"+id+"/movimientos",{method:"GET",headers:{Accept:"application/json",Authorization:"Bearer "+token},credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctrl.signal});
+      if(serial!==demoReadSerial||session!==generation)return;
+      if([401,403].includes(response.status)){reset("Sesión administrativa no autorizada.",true);return;}
+      if(!response.ok)throw new HttpError(response.status);
+      const data=await response.json();
+      if(serial!==demoReadSerial||session!==generation)return;
+      const rows=Array.isArray(data)?data:data?.movimientos;
+      if(!Array.isArray(rows)||!rows.every(r=>r&&typeof r==="object"&&!Array.isArray(r)&&validId(r.id_comando)&&Number.isFinite(Number(r.duracion_ms))&&r.duracion_ms!=null&&Number.isFinite(Number(r.pausa_ms))&&r.pausa_ms!=null))throw new Error("Formato no reconocido");
+      demoRows=rows;demoPage=0;
+      $("demo-message").textContent=rows.length?rows.length+" movimiento(s) registrado(s). Solo consulta.":"La API no devolvió movimientos.";
+      paintDemo();
+    }catch(error){if(serial!==demoReadSerial||session!==generation)return;$("demo-message").textContent="Consulta no disponible"+(error.code?" (HTTP "+error.code+")":"")+". No se ha enviado ningún comando.";}
+    finally{if(serial===demoReadSerial)demoRead=null;}
+  }
+  $("read-demo").addEventListener("click",readDemo);
+  $("demo-close").addEventListener("click",closeDemo);
+  $("demo-dialog").addEventListener("cancel",event=>{event.preventDefault();closeDemo();});
+  $("demo-prev").addEventListener("click",()=>{if(demoPage>0){demoPage--;paintDemo();}});
+  $("demo-next").addEventListener("click",()=>{if(demoPage<demoRows.length-1){demoPage++;paintDemo();}});
   function closeModel(force=false){
     if(modelSaving&&!force)return;
     modelSaving=false;modelDraft=null;modelStep=0;
