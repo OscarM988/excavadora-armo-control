@@ -65,7 +65,7 @@
   }
   function capacity(){
     const height=$("tables").clientHeight;
-    return height>0?Math.max(1,Math.min(12,Math.floor((height-40)/44))):4;
+    return height>0?Math.max(1,Math.min(12,Math.floor((height-52)/44))):4;
   }
   function paint(section,rows,error){
     const panel=node("section");panel.className="table-panel";
@@ -165,7 +165,7 @@
   $("previous-field-part").addEventListener("click",()=>{part--;paintField();});
   $("next-field-part").addEventListener("click",()=>{part++;paintField();});
   $("close-record").addEventListener("click",closeRecord);
-  $("record-dialog").addEventListener("close",()=>{selectedRecord=null;part=0;$("record-field").replaceChildren();$("field-value").textContent="";});
+  $("record-dialog").addEventListener("close",()=>{if($("record-dialog").open)return;selectedRecord=null;part=0;$("record-field").replaceChildren();$("field-value").textContent="";});
   const fit=()=>{if(token&&view!=="overview"&&records.length&&capacity()!==pageSize)paintDetail();};
   if(typeof ResizeObserver!=="undefined")new ResizeObserver(fit).observe($("tables"));
   window.addEventListener("resize",fit);
