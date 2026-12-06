@@ -7,8 +7,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://vehiculo-iot.duckdns.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ARMO · Administración</title>
 <link rel="icon" href="./assets/armo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/admin-v21.css?v=5">
-<script src="./src/admin-v21.js?v=5" defer></script>
+<link rel="stylesheet" href="./assets/admin-v21.css?v=7">
+<script src="./src/admin-v21.js?v=7" defer></script>
 </head>
 <body>
 <header><div class="shell mast"><div class="brand"><img src="./assets/armo.svg" alt="" width="40" height="40"> ARMO</div><h1>Administración</h1></div></header>
@@ -17,7 +17,7 @@
 <section class="panel session-panel">
 <p class="eyebrow">PLATAFORMA COMERCIAL IOT · API 4.3</p>
 <h2>Acceso administrativo</h2>
-<p class="login-help">Usa tu correo y contraseña administrativos, no la cuenta del operador. Consulta y gestiona el catálogo de modelos. No ejecuta movimientos ni cambia asignaciones.</p>
+<p class="login-help">Usa tu correo y contraseña administrativos, no la cuenta del operador. Consulta y gestiona el catálogo de modelos y el registro de clientes. No ejecuta movimientos ni cambia asignaciones.</p>
 <form id="admin-login">
 <label for="email">Correo administrativo<input id="email" type="email" autocomplete="username" required maxlength="254"></label>
 <label for="password">Contraseña<input id="password" type="password" autocomplete="current-password" required maxlength="256"></label>
@@ -44,7 +44,7 @@
 </select></label><p class="sidebar-note">Administración · API 4.3</p>
 </aside>
 <div class="admin-content">
-<div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span id="view-mode">Solo consulta</span><button id="new-model" type="button" hidden>Nuevo modelo</button></div>
+<div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span id="view-mode">Solo consulta</span><button id="new-model" type="button" hidden>Nuevo modelo</button><button id="new-client" type="button" hidden>Nuevo cliente</button></div>
 <section id="overview">
 <p class="overview-note">Selecciona una categoría para revisar los registros devueltos por la API.</p>
 <div class="summary" id="summary"></div>
@@ -77,6 +77,17 @@
 <div class="model-actions"><button id="model-back" class="secondary" type="button">Anterior</button><button id="model-next" type="submit">Siguiente</button></div>
 </form>
 </dialog>
-<footer class="shell">EXCAVADORA-ARMO · V21.5 · Administración</footer>
+<dialog id="client-dialog" aria-labelledby="client-title">
+<div class="dialog-head"><h2 id="client-title">Nuevo cliente</h2><button id="cancel-client" class="secondary" type="button">Cancelar</button></div>
+<form id="client-form" novalidate>
+<p id="client-step" class="model-step"></p>
+<div id="client-name-row"><label for="client-name">Nombre<input id="client-name" maxlength="120" autocomplete="off"></label></div>
+<div id="client-email-row" hidden><label for="client-email">Correo electrónico<input id="client-email" type="email" maxlength="150" autocomplete="off"></label></div>
+<div id="client-review-row" hidden><p id="client-review"></p><p>Se registrará un cliente real. No se asignarán vehículos ni se enviarán credenciales desde esta página.</p></div>
+<p id="client-message" role="status" aria-live="polite"></p>
+<div class="model-actions"><button id="client-back" class="secondary" type="button">Anterior</button><button id="client-next" type="submit">Siguiente</button></div>
+</form>
+</dialog>
+<footer class="shell">EXCAVADORA-ARMO · V21.7 · Administración</footer>
 </body>
 </html>
