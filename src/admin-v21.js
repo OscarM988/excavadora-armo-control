@@ -13,11 +13,12 @@
   let token = null, generation = 0, controller = null;
   let records = [], view = "overview", page = 0, pageSize = 4, selectedRecord = null, part = 0;
   let modelDraft=null, modelStep=0, modelSaving=false;
+  let clientOpen=false,clientStep=0,clientSaving=false;
   const menu = Array.from($("admin-menu").querySelectorAll("button[data-view]"));
   const allowed = new Set(sections.map(s=>s.path));
   function node(tag,value){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e;}
   function status(message,error=false){$("status").textContent=message;$("status").dataset.error=String(error);}
-  function clean(){ closeModel(true);closeRecord();$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
+  function clean(){ closeClient(true);closeModel(true);closeRecord();$("new-client").hidden=true;$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
   function reset(message,error=false){
     generation++;
     if(controller)controller.abort();
@@ -153,6 +154,67 @@
   $("model-dialog").addEventListener("cancel",event=>{event.preventDefault();closeModel();});
   $("new-model").addEventListener("click",()=>openModel());
   $("edit-model").addEventListener("click",()=>{if(selectedRecord?.section===sections[0])openModel(selectedRecord.row);});
+  function closeClient(force=false){
+    if(clientSaving&&!force)return;
+    clientOpen=false;clientStep=0;clientSaving=false;
+    if($("client-dialog").open)$("client-dialog").close();
+    $("client-name").value="";$("client-email").value="";$("client-message").textContent="";$("client-review").textContent="";
+  }
+  const clientName=()=>$("client-name").value.trim();
+  const clientEmail=()=>$("client-email").value.trim().toLowerCase();
+  function clientError(step){
+    const name=clientName(),email=clientEmail();
+    if((step===0||step===2)&&(!name||Array.from(name).length>120))return "El nombre debe tener de 1 a 120 caracteres.";
+    if(step>=1&&(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||Array.from(email).length>150))return "Escribe un correo válido de hasta 150 caracteres.";
+    if(step>=1&&records[2]?.rows.some(r=>String(r.correo??"").trim().toLowerCase()===email))return "El correo ya existe en el listado consultado.";
+    return "";
+  }
+  function renderClient(){
+    for(const [index,field] of ["name","email","review"].entries())$("client-"+field+"-row").hidden=index!==clientStep;
+    $("client-step").textContent="Paso "+(clientStep+1)+" de 3";
+    $("client-back").disabled=clientStep===0||clientSaving;
+    $("client-next").disabled=clientSaving;$("cancel-client").disabled=clientSaving;
+    $("client-next").textContent=clientStep===2?"Registrar cliente":"Siguiente";
+    $("client-message").textContent="";
+    if(clientStep===2)$("client-review").textContent=clientName()+" · "+clientEmail();
+  }
+  function openClient(){
+    if(!token||view!=="2"||!records[2]||records[2].error||clientSaving)return;
+    closeClient(true);closeRecord();clientOpen=true;renderClient();$("client-dialog").showModal();
+  }
+  async function saveClient(){
+    if(!token||view!=="2"||!clientOpen||clientSaving||!records[2]||records[2].error)return;
+    const error=clientError(2);if(error){$("client-message").textContent=error;return;}
+    const body={nombre:clientName(),correo:clientEmail()},ctx=begin();
+    clientSaving=true;$("client-next").disabled=true;$("client-back").disabled=true;$("cancel-client").disabled=true;
+    $("client-message").textContent="Registrando…";
+    let message="",problem=false;
+    try{
+      const response=await fetch(API+"/admin/clientes",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
+      if(ctx.id!==generation)return;
+      if([401,403].includes(response.status)){reset("Sesión no autorizada. Consulta clientes antes de volver a intentar.",true);return;}
+      if(!response.ok){message=response.status===409?"Conflicto de registro (HTTP 409). Verifica si el correo ya está registrado.":"Registro no confirmado (HTTP "+response.status+"). Consulta el listado antes de reintentar.";problem=true;}
+      else{
+        const data=await response.json();
+        if(ctx.id!==generation)return;
+        if(validId(data?.id_cliente)){message="Cliente #"+Number(data.id_cliente)+" registrado según la API.";if(data.acceso==="pendiente_de_activacion")message+=" Acceso pendiente de activación.";else{message+=" Estado de acceso no confirmado.";problem=true;}}
+        else{message="Respuesta de registro no reconocida. Consulta el listado antes de reintentar.";problem=true;}
+      }
+    }catch(e){if(ctx.id!==generation)return;message="Resultado de registro incierto. Consulta el listado; no se repetirá automáticamente.";problem=true;}
+    if(ctx.id!==generation)return;
+    closeClient(true);await load();
+    if(token&&records.length&&view==="2"){if(records[2]?.error){message+=" No se pudo actualizar la lista.";problem=true;}status(message,problem);}
+  }
+  $("client-form").addEventListener("submit",event=>{
+    event.preventDefault();if(!token||!clientOpen||clientSaving)return;
+    const error=clientError(clientStep);if(error){$("client-message").textContent=error;return;}
+    if(clientStep<2){clientStep++;renderClient();return;}
+    return saveClient();
+  });
+  $("client-back").addEventListener("click",()=>{if(clientOpen&&!clientSaving&&clientStep>0){clientStep--;renderClient();}});
+  $("cancel-client").addEventListener("click",()=>closeClient());
+  $("client-dialog").addEventListener("cancel",event=>{event.preventDefault();closeClient();});
+  $("new-client").addEventListener("click",openClient);
   function capacity(){
     const height=$("tables").clientHeight;
     return height>0?Math.max(1,Math.min(12,Math.floor((height-52)/44))):4;
@@ -192,6 +254,7 @@
     $("tables").replaceChildren();$("pagination").hidden=true;
     const i=Number(view),entry=records[i],section=sections[i];
     $("new-model").hidden=view!=="0"||!entry||Boolean(entry.error);
+    $("new-client").hidden=view!=="2"||!entry||Boolean(entry.error);
     if(!section||!entry){$("record-count").textContent="Consulta no disponible.";return;}
     if(entry.error){$("record-count").textContent="Consulta no disponible.";$("record-filter").disabled=true;$("clear-filter").disabled=true;paint(section,[],entry.error);return;}
     $("record-filter").disabled=false;$("clear-filter").disabled=false;
@@ -211,7 +274,7 @@
     for(const button of menu){if(button.dataset.view===view)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");}
     const overview=view==="overview";$("overview").hidden=!overview;$("detail").hidden=overview;
     $("view-title").textContent=overview?"Dashboard":sections[Number(view)].title;
-    $("new-model").hidden=true;$("view-mode").textContent=view==="0"?"Catálogo":"Solo consulta";
+    $("new-model").hidden=true;$("new-client").hidden=true;$("view-mode").textContent=view==="0"?"Catálogo":view==="2"?"Registro":"Solo consulta";
     if(overview)paintOverview();else paintDetail();
     if(focus)$("view-title").focus();
   }
