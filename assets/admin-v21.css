@@ -227,3 +227,17 @@ dialog::backdrop{background:#18332f88}
 #model-review-row p+p{margin-top:6px}
 @media(max-height:440px){#model-dialog{padding:8px}#model-dialog .dialog-head{margin-bottom:4px}#model-form{gap:5px}}
 @media(max-width:390px){.section-title #view-mode{font-size:.72rem}#new-model{font-size:.76rem;padding-inline:5px}}
+
+/* V21.7: registro de clientes en pasos compactos. */
+#new-client{min-height:32px;padding:4px 9px;font-size:.82rem;flex:none}
+#client-dialog{width:min(500px,calc(100% - 24px));padding:12px;max-height:calc(100dvh - 16px)}
+#client-form{display:grid;gap:7px;margin:0;min-width:0}
+#client-form p{margin:0;overflow-wrap:anywhere}
+#client-form label{display:grid;gap:4px;font-size:.9rem}
+#client-form input{font:inherit;width:100%;min-width:0;padding:6px 8px;border:1px solid #83988f;border-radius:7px;background:white;color:var(--brand);min-height:36px}
+#cancel-client{min-height:36px;padding:5px 10px;font-size:.88rem}
+#client-message{color:#a12622;font-size:.82rem}
+#client-review-row{font-size:.9rem}
+#client-review-row p+p{margin-top:6px}
+@media(max-height:440px){#client-dialog{padding:8px}#client-dialog .dialog-head{margin-bottom:4px}#client-form{gap:5px}}
+@media(max-width:390px){#new-client{font-size:.76rem;padding-inline:5px}}
