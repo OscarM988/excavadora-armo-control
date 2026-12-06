@@ -4,9 +4,9 @@
   const $ = id => document.getElementById(id);
   const sections = [
     {title:"Modelos",path:"/admin/modelos",columns:[["ID","id_modelo"],["Nombre","nombre"],["Código","codigo"],["Descripción","descripcion"],["Activo","activo"]]},
-    {title:"Vehículos",path:"/admin/unidades",columns:[["ID","id_unidad"],["Identificador","identificador"],["Modelo","modelo"],["Estado comercial","estado_comercial"]]},
+    {title:"Vehículos",path:"/admin/unidades",columns:[["ID unidad","id_unidad"],["Identificador","identificador"],["Modelo","modelo"],["Estado comercial","estado_comercial"]],extra:[["ID vehículo","id_vehiculo"],["Nombre del vehículo","vehiculo"],["ID modelo","id_modelo"],["Fecha de registro","fecha_registro"]]},
     {title:"Clientes",path:"/admin/clientes",columns:[["ID","id_usuario"],["Nombre","nombre"],["Correo","correo"],["Activo","activo"]]},
-    {title:"Asignaciones",path:"/admin/asignaciones",columns:[["Vehículo",r=>r.identificador??r.id_vehiculo],["Cliente","cliente"],["Inicio","fecha_inicio"],["Estado","estado"]]},
+    {title:"Asignaciones",path:"/admin/asignaciones",columns:[["Unidad comercial","identificador"],["Cliente","cliente"],["Inicio","fecha_inicio"],["Estado","estado"]],extra:[["ID asignación","id_asignacion"],["ID vehículo","id_vehiculo"],["ID cliente","id_cliente"],["Fin","fecha_fin"],["Observaciones","observaciones"]]},
     {title:"Demostraciones",path:"/admin/demos",columns:[["ID","id_demo"],["Nombre","nombre"],["Vehículo",r=>r.vehiculo??r.id_vehiculo],["Activo","activo"]]},
     {title:"Auditoría (hasta 50)",path:"/admin/auditoria?limite=50",columns:[["Fecha","fecha_hora"],["Actor","actor"],["Acción","accion"],["Recurso","recurso"],["Resultado","resultado"]]}
   ];
@@ -49,9 +49,11 @@
     if($("record-dialog").open)$("record-dialog").close();
     selectedRecord=null;part=0;$("record-field").replaceChildren();$("field-value").textContent="";
   }
+  function detailColumns(section){return [...section.columns,...(section.extra??[])];}
   function paintField(){
     if(!selectedRecord)return;
-    const [label,field]=selectedRecord.section.columns[Number($("record-field").value)]||selectedRecord.section.columns[0];
+    const fields=detailColumns(selectedRecord.section);
+    const [label,field]=fields[Number($("record-field").value)]||fields[0];
     const chars=Array.from(cellValue(selectedRecord.row,field)), size=120;
     const total=Math.max(1,Math.ceil(chars.length/size));part=Math.max(0,Math.min(part,total-1));
     $("field-value").textContent=chars.slice(part*size,(part+1)*size).join("");
@@ -63,7 +65,7 @@
     selectedRecord={section,row};part=0;
     $("edit-model").hidden=section!==sections[0]||!validId(row.id_modelo);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
-    section.columns.forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
+    detailColumns(section).forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
     $("record-field").value="0";paintField();$("record-dialog").showModal();
   }
   function validId(value){return (typeof value==="number"||typeof value==="string"&&/^[1-9][0-9]*$/.test(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;}
@@ -259,7 +261,7 @@
     if(entry.error){$("record-count").textContent="Consulta no disponible.";$("record-filter").disabled=true;$("clear-filter").disabled=true;paint(section,[],entry.error);return;}
     $("record-filter").disabled=false;$("clear-filter").disabled=false;
     const q=normalize($("record-filter").value.trim());
-    const rows=q?entry.rows.filter(row=>section.columns.some(([,field])=>normalize(cellValue(row,field)).includes(q))):entry.rows;
+    const rows=q?entry.rows.filter(row=>detailColumns(section).some(([,field])=>normalize(cellValue(row,field)).includes(q))):entry.rows;
     const oldFirst=page*pageSize, nextSize=capacity();if(nextSize!==pageSize){pageSize=nextSize;page=Math.floor(oldFirst/pageSize);}
     const total=Math.max(1,Math.ceil(rows.length/pageSize));page=Math.max(0,Math.min(page,total-1));
     const first=page*pageSize,last=Math.min(rows.length,first+pageSize);
