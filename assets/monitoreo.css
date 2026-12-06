@@ -1,3 +1,4 @@
+
 nav[aria-label="Vistas de ARMO"] {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
@@ -36,4 +37,43 @@ nav[aria-label="Vistas de ARMO"] button {
   #monitoreo { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .5rem; }
   .monitor-estado { padding: .5rem; }
   .monitor-historial { font-size: .85rem; }
+}
+
+/* En pantallas anchas, aprovechar el ancho para reducir la altura. */
+@media (min-width: 800px) {
+  #monitoreo:not([hidden]) {
+    grid-template-columns: minmax(13rem, 1fr) minmax(0, 2fr);
+    align-items: start;
+    gap: 1rem;
+  }
+}
+
+/* Mantener las diez filas legibles y quitar espacio vacío de los avisos. */
+#monitoreo .monitor-historial th,
+#monitoreo .monitor-historial td {
+  padding-block: 0.2rem;
+  line-height: 1.25;
+}
+
+#monitoreo .monitor-historial caption {
+  padding-top: 0;
+}
+
+#monitoreo [role="status"]:empty {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #monitoreo .monitor-historial th,
+  #monitoreo .monitor-historial td {
+    padding-block: 0;
+  }
+
+  #monitoreo .monitor-historial caption {
+    padding-block: 0 0.2rem;
+  }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  #monitoreo:not([hidden]) {
+    padding-block: 0;
+  }
 }
