@@ -49,3 +49,23 @@ Ejecutados con Node y Chromium headless contra una subruta local, con todas las 
 - [ ] Verificar favicon, créditos, módulo JS, rutas relativas y caché de la versión anterior en el sitio publicado.
 
 Revisión de pantalla completa: con Chromium y catálogo simulado cargado se comprobaron las cuatro vistas a 320×568, 360×640, 390×844, 568×320, 667×375, 844×390, 768×1024, 1366×768 y 1920×1080. En las 36 combinaciones el documento cabía en ambos ejes.
+
+## Monitoreo 4.2 en pantallas móviles
+
+La prueba se realizó en la aplicación publicada en GitHub Pages con la emulación de dispositivos de Chrome DevTools. El historial contenía diez movimientos individuales.
+
+| Ancho × alto | Orientación | Desbordamiento horizontal | Desbordamiento vertical |
+|---|---|---|---|
+| 390 × 844 px | Vertical | 0 px | 0 px |
+| 844 × 390 px | Horizontal | 0 px | 0 px |
+| 956 × 440 px | Horizontal | 0 px | 0 px |
+
+En las tres dimensiones quedaron visibles las diez filas con su fecha y hora, el botón DETENER y el pie de página.
+
+### Cómo repetir la prueba
+
+1. Abrir la aplicación publicada y seleccionar Monitoreo.
+2. Abrir Chrome DevTools y activar la barra de dispositivos en modo Responsive.
+3. Introducir cada par de dimensiones de la tabla y comprobar que la fila 10, el botón DETENER y el pie de página estén visibles.
+4. En la consola de Chrome, evaluar `document.documentElement.scrollWidth - document.documentElement.clientWidth` para medir el desbordamiento horizontal.
+5. Evaluar `document.documentElement.scrollHeight - document.documentElement.clientHeight` para medir el vertical. El resultado esperado en ambas mediciones es 0.
