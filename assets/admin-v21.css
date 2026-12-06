@@ -241,3 +241,13 @@ dialog::backdrop{background:#18332f88}
 #client-review-row p+p{margin-top:6px}
 @media(max-height:440px){#client-dialog{padding:8px}#client-dialog .dialog-head{margin-bottom:4px}#client-form{gap:5px}}
 @media(max-width:390px){#new-client{font-size:.76rem;padding-inline:5px}}
+
+/* V21.9: consulta de secuencias, una fila por pantalla. */
+#read-demo{min-height:34px;padding:5px 9px;font-size:.85rem}
+#demo-dialog{width:min(480px,calc(100% - 24px));padding:10px}
+#demo-message{font-size:.85rem;margin:5px 0;overflow-wrap:anywhere}
+#demo-fields{margin:5px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#demo-fields div{padding:6px;background:#edf1eb;border-radius:6px;min-width:0}
+#demo-fields dt{font-size:.78rem;color:#50645e}
+#demo-fields dd{margin:0;overflow-wrap:anywhere;font-weight:600}
+#demo-pager{justify-content:center}
