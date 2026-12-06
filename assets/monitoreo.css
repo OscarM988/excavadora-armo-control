@@ -1,0 +1,39 @@
+nav[aria-label="Vistas de ARMO"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+nav[aria-label="Vistas de ARMO"] button {
+  min-width: 0;
+  font-size: clamp(.72rem, 2.6vw, .93rem);
+  padding-inline: .1rem;
+}
+#monitoreo {
+  min-height: 0;
+  gap: 1rem;
+  align-content: start;
+}
+#monitoreo:not([hidden]) { display: grid; }
+.monitor-estado {
+  background: #eef3ed;
+  border-left: .25rem solid #38584d;
+  padding: .7rem 1rem;
+  border-radius: .4rem;
+}
+.monitor-estado h2, .monitor-estado p { margin: 0; }
+.monitor-estado strong {
+  display: block;
+  font-size: clamp(1.05rem, 3vw, 1.5rem);
+  overflow-wrap: anywhere;
+}
+.monitor-historial { min-width: 0; }
+.monitor-historial table { width: 100%; font-variant-numeric: tabular-nums; }
+.monitor-historial caption { caption-side: top; color: var(--ink); font-weight: 700; }
+.monitor-historial th, .monitor-historial td {
+  padding: .35em .2em;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #monitoreo { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .5rem; }
+  .monitor-estado { padding: .5rem; }
+  .monitor-historial { font-size: .85rem; }
+}
