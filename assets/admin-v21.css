@@ -169,3 +169,39 @@ dialog::backdrop{background:#18332f88}
   #assignment-summary{padding:6px}
 }
 @media(max-height:509px) and (max-width:650px){body:not(.authenticated){height:auto;min-height:100dvh}}
+
+/* V21.4: distribuir el espacio en horizontal, no recortar contenido. */
+@media (orientation:landscape) and (min-width:651px) and (min-height:340px) and (max-height:650px){
+  body.authenticated{min-height:0}
+  body.authenticated main.shell{gap:4px;padding-inline:12px}
+  body.authenticated .mast{padding-block:3px;align-items:center}
+  body.authenticated .mast img{width:28px;height:28px}
+  body.authenticated .mast h1{font-size:1.2rem}
+  body.authenticated main>nav{padding:0;gap:4px}
+  body.authenticated main>nav span{display:none}
+  body.authenticated main>nav a{padding:3px 8px}
+  body.authenticated .session-panel{padding:4px 7px;gap:6px}
+  body.authenticated #status{font-size:.8rem;flex-basis:180px}
+  body.authenticated #session-actions button{min-height:32px;padding:3px 8px}
+  body.authenticated .admin-layout{grid-template-columns:clamp(140px,17vw,180px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:8px}
+  body.authenticated .admin-sidebar{padding:7px;align-self:start}
+  body.authenticated .compact-menu{flex-direction:column;align-items:stretch;gap:4px}
+  body.authenticated .compact-menu select{width:100%;flex:none;min-height:34px}
+  body.authenticated .admin-content{gap:4px}
+  body.authenticated .section-title h2{font-size:1.1rem}
+  body.authenticated #overview{gap:5px}
+  body.authenticated .overview-note{display:none}
+  body.authenticated .summary{gap:5px}
+  body.authenticated .metric{min-height:42px;padding:4px 6px}
+  body.authenticated .metric strong{font-size:1.15rem}
+  body.authenticated #assignment-summary{padding:5px 7px}
+  body.authenticated #assignment-summary h3{margin-bottom:3px;font-size:.88rem}
+  body.authenticated .assignment-grid{gap:5px}
+  body.authenticated .assignment-grid div{display:flex;align-items:center;gap:5px;padding:5px;flex-wrap:wrap}
+  body.authenticated .assignment-grid strong{font-size:1.05rem;line-height:1.2}
+  body.authenticated #detail{gap:4px}
+  body.authenticated .filter-bar{padding:3px 5px}
+  body.authenticated .filter-bar input,body.authenticated .filter-bar button{min-height:32px}
+  body.authenticated #tables{min-height:90px}
+  body.authenticated footer{padding-block:2px;font-size:.7rem}
+}
