@@ -7,17 +7,17 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://vehiculo-iot.duckdns.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ARMO · Administración</title>
 <link rel="icon" href="./assets/armo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/admin-v21.css?v=2">
-<script src="./src/admin-v21.js?v=2" defer></script>
+<link rel="stylesheet" href="./assets/admin-v21.css?v=3">
+<script src="./src/admin-v21.js?v=3" defer></script>
 </head>
 <body>
 <header><div class="shell mast"><div class="brand"><img src="./assets/armo.svg" alt="" width="40" height="40"> ARMO</div><h1>Administración</h1></div></header>
 <main class="shell">
 <nav aria-label="Navegación"><a href="./index.html">Volver a control y monitoreo</a><span aria-current="page">Administración</span></nav>
-<section class="panel">
+<section class="panel session-panel">
 <p class="eyebrow">PLATAFORMA COMERCIAL IOT · API 4.3</p>
 <h2>Acceso administrativo</h2>
-<p>Usa tu correo y contraseña administrativos, no la cuenta del operador. Este módulo permite consultar registros; no ejecuta movimientos ni cambia asignaciones.</p>
+<p class="login-help">Usa tu correo y contraseña administrativos, no la cuenta del operador. Este módulo permite consultar registros; no ejecuta movimientos ni cambia asignaciones.</p>
 <form id="admin-login">
 <label for="email">Correo administrativo<input id="email" type="email" autocomplete="username" required maxlength="254"></label>
 <label for="password">Contraseña<input id="password" type="password" autocomplete="current-password" required maxlength="256"></label>
@@ -39,7 +39,9 @@
 <button type="button" data-view="4">Demostraciones</button>
 <button type="button" data-view="5">Auditoría</button>
 </nav>
-<p class="sidebar-note">Modo consulta · API 4.3</p>
+<label class="compact-menu" for="view-select">Sección<select id="view-select">
+<option value="overview">Dashboard</option><option value="0">Modelos</option><option value="1">Vehículos</option><option value="2">Clientes</option><option value="3">Asignaciones</option><option value="4">Demostraciones</option><option value="5">Auditoría</option>
+</select></label><p class="sidebar-note">Modo consulta · API 4.3</p>
 </aside>
 <div class="admin-content">
 <div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span>Solo consulta</span></div>
@@ -50,13 +52,19 @@
 </section>
 <section id="detail" hidden>
 <div class="filter-bar"><label for="record-filter">Buscar en esta sección<input id="record-filter" type="search" maxlength="120" placeholder="Filtrar registros" autocomplete="off"></label><button id="clear-filter" type="button" class="secondary">Limpiar</button></div>
-<p id="record-count" role="status"></p>
+<div class="results-bar"><p id="record-count" role="status"></p><div id="pagination" class="pager" hidden aria-label="Paginación de registros"><button id="previous-page" type="button" class="secondary" aria-label="Página anterior">‹</button><span id="page-number" aria-live="polite"></span><button id="next-page" type="button" class="secondary" aria-label="Página siguiente">›</button></div></div>
 <div id="tables"></div>
 </section>
 </div>
 </div>
 </section>
 </main>
+<dialog id="record-dialog" aria-labelledby="record-title">
+<div class="dialog-head"><h2 id="record-title">Detalle del registro</h2><button id="close-record" type="button" class="secondary">Cerrar</button></div>
+<label for="record-field">Campo<select id="record-field"></select></label>
+<p id="field-value"></p>
+<div id="field-pagination" class="pager" hidden><button id="previous-field-part" type="button" class="secondary" aria-label="Fragmento anterior">‹</button><span id="field-page" aria-live="polite"></span><button id="next-field-part" type="button" class="secondary" aria-label="Fragmento siguiente">›</button></div>
+</dialog>
 <footer class="shell">EXCAVADORA-ARMO · V21 · Módulo administrativo de consulta</footer>
 </body>
 </html>
