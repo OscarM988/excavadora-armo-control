@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://vehiculo-iot.duckdns.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>ARMO · Invitados</title><link rel="icon" href="./assets/armo.svg"><link rel="stylesheet" href="./assets/invitado-v22.css?v=1"><script defer src="./src/invitado-v22.js?v=1"></script></head>
+<body><header><div class="shell mast"><span class="brand"><img src="./assets/armo.svg" alt="" width="32" height="32"> ARMO</span><h1>Portal de invitados</h1></div></header>
+<main class="shell"><nav aria-label="Navegación"><a href="./index.html">Inicio</a><a href="./comprador.html">Compradores</a><span aria-current="page">Invitados</span></nav>
+<section class="panel toolbar"><h2>Catálogo público</h2><button id="refresh" type="button">Actualizar</button></section>
+<p id="status" role="status" aria-live="polite">Consultando catálogo…</p>
+<section id="catalog" class="panel catalog" hidden>
+<div class="select-row"><label for="model">Modelo</label><select id="model"></select></div>
+<div class="model-meta"><div><span>Código</span><strong id="code">—</strong></div><div><span>Modelos recibidos</span><strong id="count">—</strong></div></div>
+<section id="details"><h2>Descripción</h2><p id="description"></p><div class="pager" id="desc-pager" hidden><button id="desc-prev" type="button" class="secondary" aria-label="Fragmento anterior">‹</button><span id="desc-page"></span><button id="desc-next" type="button" class="secondary" aria-label="Fragmento siguiente">›</button></div><button id="preview" type="button">Ver demostración virtual</button></section>
+<section id="virtual" hidden><div class="virtual-title"><h2>Demostración virtual</h2><button id="back" type="button" class="secondary">Volver</button></div>
+<p class="note">Presentación ilustrativa local; no representa una secuencia real ni controla la excavadora.</p>
+<div class="visual"><img src="./assets/armo.svg" alt="" width="56" height="56"><div><strong id="phase">Lista para iniciar</strong><p id="remaining">Duración: 20 s</p></div></div>
+<progress id="progress" max="20" value="0" aria-label="Progreso de la presentación"></progress><div class="actions"><button id="start" type="button">Iniciar presentación</button><button id="stop" class="secondary" type="button" disabled>Detener presentación</button></div></section>
+</section>
+<p class="note">Modo visitante: catálogo público y presentación virtual. Sin autenticación, sesiones físicas ni acceso a datos de compradores.</p>
+</main><footer class="shell">EXCAVADORA-ARMO · V22.2 · Invitados</footer></body></html>
