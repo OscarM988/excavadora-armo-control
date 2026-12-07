@@ -8,7 +8,7 @@
 <title>ARMO · Administración</title>
 <link rel="icon" href="./assets/armo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./assets/admin-v21.css?v=9">
-<script src="./src/admin-v21.js?v=23.2c-piloto" defer></script>
+<script src="./src/admin-v21.js?v=26-staging" defer></script>
 </head>
 <body>
 <header><div class="shell mast"><div class="brand"><img src="./assets/armo.svg" alt="" width="40" height="40"> ARMO</div><h1>Administración</h1></div></header>
@@ -44,7 +44,7 @@
 </select></label><p class="sidebar-note">Administración · API 4.3</p>
 </aside>
 <div class="admin-content">
-<div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span id="view-mode">Solo consulta</span><button id="new-model" type="button" hidden>Nuevo modelo</button><button id="new-client" type="button" hidden>Nuevo cliente</button></div>
+<div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span id="view-mode">Solo consulta</span><button id="new-model" type="button" hidden>Nuevo modelo</button><button id="new-unit" type="button" disabled hidden title="Pendiente de validación del servidor">Nueva unidad</button><button id="new-assignment" type="button" disabled hidden title="Pendiente de validación del servidor">Nueva asignación</button><button id="new-client" type="button" hidden>Nuevo cliente</button></div>
 <section id="overview">
 <p class="overview-note">Selecciona una categoría para revisar los registros devueltos por la API.</p>
 <div class="summary" id="summary"></div>
@@ -60,7 +60,7 @@
 </section>
 </main>
 <dialog id="record-dialog" aria-labelledby="record-title">
-<div class="dialog-head"><h2 id="record-title">Detalle del registro</h2><button id="edit-model" type="button" hidden>Editar</button><button id="change-model-state" type="button" disabled hidden>Activar</button><button id="edit-client" type="button" disabled hidden>Editar nombre</button><button id="edit-client-email" type="button" disabled hidden>Editar correo</button><button id="change-client-access" type="button" disabled hidden>Activar cliente</button><button id="read-demo" type="button" hidden>Secuencia</button><button id="close-record" type="button" class="secondary">Cerrar</button></div>
+<div class="dialog-head"><h2 id="record-title">Detalle del registro</h2><button id="edit-model" type="button" hidden>Editar</button><button id="change-model-state" type="button" disabled hidden>Activar</button><button id="edit-client" type="button" disabled hidden>Editar nombre</button><button id="edit-client-email" type="button" disabled hidden>Editar correo</button><button id="change-client-access" type="button" disabled hidden>Activar cliente</button><button id="change-unit-state" type="button" disabled hidden>Cambiar disponibilidad</button><button id="read-demo" type="button" hidden>Secuencia</button><button id="close-record" type="button" class="secondary">Cerrar</button></div>
 <label for="record-field">Campo<select id="record-field"></select></label>
 <p id="field-value"></p>
 <div id="field-pagination" class="pager" hidden><button id="previous-field-part" type="button" class="secondary" aria-label="Fragmento anterior">‹</button><span id="field-page" aria-live="polite"></span><button id="next-field-part" type="button" class="secondary" aria-label="Fragmento siguiente">›</button></div>
@@ -98,11 +98,23 @@
 <div class="model-actions"><button id="access-submit" type="submit">Confirmar cambio</button></div>
 </form>
 </dialog>
+<dialog id="commercial-dialog" aria-labelledby="commercial-title">
+<div class="dialog-head"><h2 id="commercial-title">Gestión comercial</h2><button id="commercial-cancel" type="button" class="secondary">Cancelar</button></div>
+<form id="commercial-form" novalidate>
+<p id="commercial-note"></p>
+<div id="commercial-vehicle-row"><label for="commercial-vehicle">Vehículo<select id="commercial-vehicle"></select></label></div>
+<div id="commercial-model-row"><label for="commercial-model">Modelo activo<select id="commercial-model"></select></label></div>
+<div id="commercial-identifier-row"><label for="commercial-identifier">Identificador<input id="commercial-identifier" maxlength="60" autocomplete="off"></label></div>
+<div id="commercial-client-row"><label for="commercial-client">Comprador activo<select id="commercial-client"></select></label></div>
+<div id="commercial-observations-row"><label for="commercial-observations">Observaciones<textarea id="commercial-observations" maxlength="255" rows="2"></textarea></label></div>
+<p id="commercial-review"></p><label><input id="commercial-confirm" type="checkbox"> Confirmo los datos de esta operación.</label>
+<p id="commercial-message" role="status" aria-live="polite"></p><div class="model-actions"><button id="commercial-submit" type="submit">Confirmar operación</button></div>
+</form></dialog>
 <dialog id="demo-dialog" aria-labelledby="demo-title">
 <div class="dialog-head"><h2 id="demo-title">Secuencia registrada</h2><button id="demo-close" type="button" class="secondary">Cerrar</button></div>
 <p id="demo-message" role="status"></p><dl id="demo-fields"></dl>
 <div id="demo-pager" class="pager" hidden><button id="demo-prev" type="button" class="secondary" aria-label="Registro anterior">‹</button><span id="demo-page" aria-live="polite"></span><button id="demo-next" type="button" class="secondary" aria-label="Registro siguiente">›</button></div>
 </dialog>
-<footer class="shell">EXCAVADORA-ARMO · V23.2C · Administración (piloto)</footer>
+<footer class="shell">EXCAVADORA-ARMO · V26 · Administración (staging)</footer>
 </body>
 </html>
