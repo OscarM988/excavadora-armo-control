@@ -107,8 +107,10 @@
     if(!formulario.hidden) correo.focus();
   });
   cerrarForm.addEventListener('click',()=>{formulario.hidden=true;clave.value='';});
-  async function solicitud(url, opciones={}, jwt=null){
-    const c=new AbortController();const limite=setTimeout(()=>c.abort(),6000);
+  async function solicitud(url, opciones={}, jwt=null, tiempoMaximoMs=6000){
+    // DETENER dispone de mas tiempo para el ACK; el timeout del navegador
+    // no equivale a una parada fisica ni a una respuesta del ESP8266.
+    const c=new AbortController();const limite=setTimeout(()=>c.abort(),tiempoMaximoMs);
     try {
       const headers={'Content-Type':'application/json',...(jwt?{Authorization:'Bearer '+jwt}:{})};
       const r=await fetch(API+url,{...opciones,headers,signal:c.signal,cache:'no-store'});
@@ -120,6 +122,11 @@
           (detalle ? ' - '+detalle : ''));
       }
       return await r.json();
+    } catch (err) {
+      if (c.signal.aborted) {
+        throw new Error('Tiempo de espera del navegador (' + Math.round(tiempoMaximoMs/1000) + ' s). ACK no confirmado; no se puede asegurar la parada.');
+      }
+      throw err;
     } finally {clearTimeout(limite);}
   }
   formulario.addEventListener('submit',async e=>{
@@ -159,7 +166,7 @@
     const version=sesion;
     const resultado=await solicitud('/usuario/vehiculos/1/ejecutar-comando',{
       method:'POST',body:JSON.stringify({codigo_comando:codigo,duracion_ms:duracion})
-    },token);
+    },token,nombre==='DETENER' ? 30000 : 6000);
     if(version!==sesion)throw new Error('Sesión cambiada');
     if(resultado.ejecutado===true){
       if(extras.includes(nombre)) window.dispatchEvent(new CustomEvent("armo:control-api-evento",{detail:{nombre,etapa:"ACEPTADO_POR_API"}}));
