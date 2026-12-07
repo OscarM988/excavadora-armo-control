@@ -19,3 +19,6 @@ No cambiar Caddy, DuckDNS, los 21 procedimientos almacenados, ni las tablas sin 
 
 ## Publicación
 Una rama de integración y una revisión consolidada de cambios elegibles; mantener módulos y pruebas independientes. Si algún módulo no supera las pruebas, permanece bloqueado sin impedir entregar los demás. Las referencias al backend en GitHub son preliminares: EC2 es fuente de verdad de la versión desplegada.
+
+## Publicación parcial del backend y web de consulta
+EC2: 7/7 candidatos instalados, 7/7 respaldos, 2/2 servicios reiniciados, 10/10 rutas HTTP protegidas y 6/6 consultas previas/posteriores idénticas. Ruta /admin/unidades/elegibles autenticada 200 con lista vacía. No se ejecutaron escrituras reales. 242 comprobaciones aisladas/estructurales aprobadas (200 aisladas + 42 RDS), además de la validación de despliegue. Se habilita consulta administrativa de elegibilidad y lectura de demostraciones del comprador; pendiente validar en navegador con sesión real. UNIT_RELEASED, ASSIGNMENT_RELEASED y DEMO_DRAFT_RELEASED siguen false. No hay vehículo elegible. No modificar asignaciones existentes ni activar control físico, historial privado, reservas o edición de secuencias. Pilotos previos conservados. No es entrega completa de práctica 4.3.
