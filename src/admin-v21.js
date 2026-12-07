@@ -13,6 +13,12 @@
   let token = null, generation = 0, controller = null;
   let records = [], view = "overview", page = 0, pageSize = 4, selectedRecord = null, part = 0;
   let modelDraft=null, modelStep=0, modelSaving=false;
+  // Mantener false hasta validar y desplegar la protección V23.1 en el servidor.
+  const MODEL_STATE_RELEASED=false;
+  function activeValue(v){return v===true||v===1||v==="1"?true:v===false||v===0||v==="0"?false:null;}
+  function canChangeModelState(row){
+    return MODEL_STATE_RELEASED&&Boolean(token)&&view==="0"&&!modelSaving&&validId(row?.id_modelo)&&activeValue(row.activo)!==null&&Boolean(records[0]&&!records[0].error&&records[0].rows.includes(row)&&records[1]&&!records[1].error&&records[1].rows.every(u=>validId(u.id_modelo))&&!records[1].rows.some(u=>Number(u.id_modelo)===Number(row.id_modelo)));
+  }
   let clientOpen=false,clientStep=0,clientSaving=false;
   let demoRead=null,demoReadSerial=0,demoRows=[],demoPage=0;
   const menu = Array.from($("admin-menu").querySelectorAll("button[data-view]"));
@@ -66,6 +72,11 @@
     if(!token)return;
     selectedRecord={section,row};part=0;
     $("edit-model").hidden=section!==sections[0]||!validId(row.id_modelo);
+    const toggle=$("change-model-state");
+    toggle.hidden=section!==sections[0]||!validId(row.id_modelo)||activeValue(row.activo)===null;
+    toggle.textContent=activeValue(row.activo)===true?"Desactivar":"Activar";
+    toggle.disabled=!canChangeModelState(row);
+    toggle.title=!MODEL_STATE_RELEASED?"Pendiente de protección del servidor":toggle.disabled?"Cambio no disponible; verifica unidades y datos":"Solicitar cambio de estado";
     $("read-demo").hidden=section!==sections[4]||!validId(row.id_demo);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
     detailColumns(section).forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
@@ -125,7 +136,7 @@
     for(const id of ["model-code","model-name","model-desc"])$(id).value="";
     $("model-message").textContent="";$("model-review").textContent="";
   }
-  function modelSteps(){return modelDraft?.id?["name","desc","review"]:["code","name","desc","review"];}
+  function modelSteps(){return modelDraft?.stateChange?["review"]:modelDraft?.id?["name","desc","review"]:["code","name","desc","review"];}
   function renderModelStep(){
     if(!modelDraft)return;
     const steps=modelSteps(),step=steps[modelStep];
@@ -133,8 +144,9 @@
     $("model-step").textContent="Paso "+(modelStep+1)+" de "+steps.length;
     $("model-back").disabled=modelStep===0||modelSaving;
     $("model-next").disabled=modelSaving;$("cancel-model").disabled=modelSaving;
-    $("model-next").textContent=step==="review"?"Guardar modelo":"Siguiente";
-    if(step==="review")$("model-review").textContent=modelDraft.id?"Modelo #"+modelDraft.id+" · "+$("model-name").value.trim()+". El código y el estado no cambiarán.":"Código: "+$("model-code").value.trim().toUpperCase()+" · "+$("model-name").value.trim()+". Estado: inactivo."
+    $("model-next").textContent=step==="review"?(modelDraft.stateChange?"Confirmar cambio":"Guardar modelo"):"Siguiente";
+    if(step==="review"&&modelDraft.stateChange)$("model-review").textContent=(modelDraft.target?"Activar":"Desactivar")+" modelo #"+modelDraft.id+" · "+modelDraft.name+". Cambiará su visibilidad comercial. El servidor debe validar las dependencias.";
+    else if(step==="review")$("model-review").textContent=modelDraft.id?"Modelo #"+modelDraft.id+" · "+$("model-name").value.trim()+". El código y el estado no cambiarán.":"Código: "+$("model-code").value.trim().toUpperCase()+" · "+$("model-name").value.trim()+". Estado: inactivo."
     $("model-message").textContent="";
   }
   function openModel(row=null){
@@ -148,8 +160,18 @@
     $("model-desc").value=row?String(row.descripcion??""):"";
     renderModelStep();$("model-dialog").showModal();
   }
+  function openModelState(){
+    const row=selectedRecord?.row;
+    if(selectedRecord?.section!==sections[0]||!canChangeModelState(row))return;
+    const id=Number(row.id_modelo), target=!activeValue(row.activo), name=String(row.nombre??"").slice(0,100);
+    closeRecord();closeModel(true);
+    modelDraft={id,stateChange:true,target,name,row};
+    $("model-title").textContent=target?"Activar modelo":"Desactivar modelo";
+    renderModelStep();$("model-dialog").showModal();
+  }
   function modelPayload(){
     if(!modelDraft)return null;
+    if(modelDraft.stateChange){if(!canChangeModelState(modelDraft.row)||modelDraft.target===activeValue(modelDraft.row.activo))return {error:"Cambio no disponible. Actualiza los datos."};return {activo:modelDraft.target};}
     const code=$("model-code").value.trim().toUpperCase(),name=$("model-name").value.trim(),desc=$("model-desc").value;
     if(!modelDraft.id&&(!/^[A-Z0-9_-]{1,40}$/.test(code)))return {error:"El código debe tener 1 a 40 letras, números, guiones o guiones bajos."};
     if(!name||Array.from(name).length>100)return {error:"El nombre debe tener entre 1 y 100 caracteres."};
@@ -165,7 +187,9 @@
   }
   async function saveModel(body){
     if(!token||!modelDraft||modelSaving||view!=="0")return;
-    const id=modelDraft.id,ctx=begin();
+    const stateChange=modelDraft.stateChange===true;
+    if(stateChange&&(!canChangeModelState(modelDraft.row)||Object.keys(body).length!==1||body.activo!==modelDraft.target))return;
+    const id=modelDraft.id,target=modelDraft.target,ctx=begin();
     const path=id?"/admin/modelos/"+id:"/admin/modelos";
     modelSaving=true;$("model-back").disabled=true;$("model-next").disabled=true;$("cancel-model").disabled=true;
     $("model-message").textContent="Guardando…";
@@ -174,7 +198,7 @@
       const response=await fetch(API+path,{method:id?"PUT":"POST",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
       if(ctx.id!==generation)return;
       if([401,403].includes(response.status)){reset("Sesión no autorizada. Vuelve a entrar y consulta el catálogo antes de intentar guardar.",true);return;}
-      if(!response.ok){message="Guardado no confirmado (HTTP "+response.status+"). Revisa el catálogo antes de reintentar.";problem=true;}
+      if(!response.ok){message=stateChange&&response.status===409?"Cambio rechazado por el servidor: dependencias asociadas.":"Guardado no confirmado (HTTP "+response.status+"). Revisa el catálogo antes de reintentar.";problem=true;}
       else{
         const data=await response.json();
         if(ctx.id!==generation)return;
@@ -187,6 +211,7 @@
     closeModel(true);await load();
     if(token&&records.length&&view==="0"){
       if(records[0]?.error){message+=" No fue posible actualizar la lista; consulta de nuevo antes de guardar.";problem=true;}
+      if(stateChange&&!problem){const matches=records[0].rows.filter(r=>Number(r.id_modelo)===id);if(matches.length===1&&activeValue(matches[0].activo)===target)message="Estado confirmado mediante nueva consulta: "+(target?"activo.":"inactivo.");else{message="Estado no confirmado por la nueva consulta. No reintentes sin verificar.";problem=true;}}
       status(message,problem);
     }
   }
@@ -205,6 +230,7 @@
   $("model-dialog").addEventListener("cancel",event=>{event.preventDefault();closeModel();});
   $("new-model").addEventListener("click",()=>openModel());
   $("edit-model").addEventListener("click",()=>{if(selectedRecord?.section===sections[0])openModel(selectedRecord.row);});
+  $("change-model-state").addEventListener("click",openModelState);
   function closeClient(force=false){
     if(clientSaving&&!force)return;
     clientOpen=false;clientStep=0;clientSaving=false;
