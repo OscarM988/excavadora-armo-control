@@ -20,10 +20,13 @@
   function canChangeModelState(row){
     return MODEL_STATE_RELEASED&&isPilotModel(row)&&Boolean(token)&&view==="0"&&!modelSaving&&validId(row?.id_modelo)&&activeValue(row.activo)!==null&&Boolean(records[0]&&!records[0].error&&records[0].rows.includes(row)&&records[1]&&!records[1].error&&records[1].rows.every(u=>validId(u.id_modelo))&&!records[1].rows.some(u=>Number(u.id_modelo)===Number(row.id_modelo)));
   }
-  let clientOpen=false,clientStep=0,clientSaving=false,clientEditRow=null;
+  let clientOpen=false,clientStep=0,clientSaving=false,clientEditRow=null,clientEditField=null;
   const CLIENT_NAME_RELEASED=true;
-  function isPilotClient(row){return Number(row?.id_usuario)===6&&row?.correo==="cliente-v21@example.com"&&row?.rol==="usuario"&&activeValue(row.activo)===false;}
+  const CLIENT_EMAIL_RELEASED=false;
+  const PILOT_EMAILS=["cliente-v21@example.com","cliente-v23@example.com"];
+  function isPilotClient(row){return Number(row?.id_usuario)===6&&PILOT_EMAILS.includes(row?.correo)&&row?.rol==="usuario"&&activeValue(row.activo)===false;}
   function canEditClient(row){return CLIENT_NAME_RELEASED&&Boolean(token)&&view==="2"&&!clientSaving&&isPilotClient(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row));}
+  function canEditClientEmail(row){return CLIENT_EMAIL_RELEASED&&canEditClient(row)&&Boolean(records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===6&&a.estado==="vigente"));}
   let demoRead=null,demoReadSerial=0,demoRows=[],demoPage=0;
   const menu = Array.from($("admin-menu").querySelectorAll("button[data-view]"));
   const allowed = new Set(sections.map(s=>s.path));
@@ -84,6 +87,9 @@
     $("edit-client").hidden=section!==sections[2]||!isPilotClient(row);
     $("edit-client").disabled=!canEditClient(row);
     $("edit-client").title=CLIENT_NAME_RELEASED?"Editar nombre del cliente de prueba":"Pendiente de publicar backend V23.2A";
+    $("edit-client-email").hidden=section!==sections[2]||!isPilotClient(row);
+    $("edit-client-email").disabled=!canEditClientEmail(row);
+    $("edit-client-email").title=CLIENT_EMAIL_RELEASED?"Editar correo del cliente de prueba sin asignaciones vigentes":"Pendiente de publicar backend V23.2B";
     $("read-demo").hidden=section!==sections[4]||!validId(row.id_demo);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
     detailColumns(section).forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
@@ -240,7 +246,7 @@
   $("change-model-state").addEventListener("click",openModelState);
   function closeClient(force=false){
     if(clientSaving&&!force)return;
-    clientOpen=false;clientStep=0;clientSaving=false;clientEditRow=null;
+    clientOpen=false;clientStep=0;clientSaving=false;clientEditRow=null;clientEditField=null;
     if($("client-dialog").open)$("client-dialog").close();
     $("client-name").value="";$("client-email").value="";$("client-message").textContent="";$("client-review").textContent="";
   }
@@ -248,6 +254,13 @@
   const clientEmail=()=>$("client-email").value.trim().toLowerCase();
   function clientError(step){
     const name=clientName(),email=clientEmail();
+    if(clientEditField==="correo"){
+      if(!canEditClientEmail(clientEditRow))return "Edición de correo no disponible. Verifica los datos y las asignaciones.";
+      if(!PILOT_EMAILS.includes(email))return "Usa únicamente uno de los dos correos del piloto.";
+      if(email===clientEditRow.correo)return "El correo no ha cambiado.";
+      if(records[2].rows.some(r=>Number(r.id_usuario)!==6&&String(r.correo??"").trim().toLowerCase()===email))return "El correo ya existe en el listado consultado.";
+      return "";
+    }
     if((step===0||step===2)&&(!name||Array.from(name).length>120))return "El nombre debe tener de 1 a 120 caracteres.";
     if(clientEditRow){if(!canEditClient(clientEditRow))return "Edición no disponible. Actualiza los datos.";if(name===clientEditRow.nombre)return "El nombre no ha cambiado.";return "";}
     if(step>=1&&(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||Array.from(email).length>150))return "Escribe un correo válido de hasta 150 caracteres.";
@@ -256,14 +269,14 @@
   }
   function renderClient(){
     for(const [index,field] of ["name","email","review"].entries())$("client-"+field+"-row").hidden=index!==clientStep;
-    $("client-title").textContent=clientEditRow?"Editar nombre":"Nuevo cliente";
-    $("client-step").textContent=clientEditRow?"Paso "+(clientStep===0?1:2)+" de 2":"Paso "+(clientStep+1)+" de 3";
-    $("client-back").disabled=clientStep===0||clientSaving;
+    $("client-title").textContent=clientEditRow?(clientEditField==="correo"?"Editar correo":"Editar nombre"):"Nuevo cliente";
+    $("client-step").textContent=clientEditRow?"Paso "+(clientStep===2?2:1)+" de 2":"Paso "+(clientStep+1)+" de 3";
+    $("client-back").disabled=clientStep===(clientEditField==="correo"?1:0)||clientSaving;
     $("client-next").disabled=clientSaving;$("cancel-client").disabled=clientSaving;
     $("client-next").textContent=clientStep===2?(clientEditRow?"Confirmar cambio":"Registrar cliente"):"Siguiente";
     $("client-message").textContent="";
-    $("client-review-note").textContent=clientEditRow?"Solo se guardará el nombre. El correo, el acceso y las asignaciones no se modificarán.":"Se registrará un cliente real. No se asignarán vehículos ni se enviarán credenciales desde esta página.";
-    if(clientStep===2)$("client-review").textContent=clientEditRow?"Cliente #6 · "+String(clientEditRow.nombre)+" → "+clientName():clientName()+" · "+clientEmail();
+    $("client-review-note").textContent=clientEditRow?(clientEditField==="correo"?"Solo se guardará el correo de prueba. El nombre, el acceso y las asignaciones no se modificarán.":"Solo se guardará el nombre. El correo, el acceso y las asignaciones no se modificarán."):"Se registrará un cliente real. No se asignarán vehículos ni se enviarán credenciales desde esta página.";
+    if(clientStep===2)$("client-review").textContent=clientEditRow?"Cliente #6 · "+(clientEditField==="correo"?clientEditRow.correo+" → "+clientEmail():String(clientEditRow.nombre)+" → "+clientName()):clientName()+" · "+clientEmail();
   }
   function openClient(){
     if(!token||view!=="2"||!records[2]||records[2].error||clientSaving)return;
@@ -272,10 +285,37 @@
   function openClientEdit(){
     const row=selectedRecord?.row;
     if(selectedRecord?.section!==sections[2]||!canEditClient(row))return;
-    closeClient(true);closeRecord();clientOpen=true;clientEditRow=row;$("client-name").value=String(row.nombre??"");renderClient();$("client-dialog").showModal();
+    closeClient(true);closeRecord();clientOpen=true;clientEditRow=row;clientEditField="nombre";$("client-name").value=String(row.nombre??"");renderClient();$("client-dialog").showModal();
+  }
+  function openClientEmailEdit(){
+    const row=selectedRecord?.row;
+    if(selectedRecord?.section!==sections[2]||!canEditClientEmail(row))return;
+    closeClient(true);closeRecord();clientOpen=true;clientEditRow=row;clientEditField="correo";clientStep=1;$("client-email").value=row.correo;renderClient();$("client-dialog").showModal();
+  }
+  async function saveClientEmail(){
+    if(!clientOpen||clientEditField!=="correo"||clientStep!==2||!canEditClientEmail(clientEditRow))return;
+    const error=clientError(2);if(error){$("client-message").textContent=error;return;}
+    const email=clientEmail(),oldName=clientEditRow.nombre,ctx=begin();
+    clientSaving=true;$("client-next").disabled=true;$("client-back").disabled=true;$("cancel-client").disabled=true;
+    $("client-message").textContent="Guardando…";
+    let message="Cambio de correo no confirmado. Consulta el listado antes de reintentar.",problem=true,accepted=false;
+    try{
+      const response=await fetch(API+"/admin/clientes/6/correo",{method:"PUT",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({correo:email}),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
+      if(ctx.id!==generation)return;
+      if([401,403].includes(response.status)){reset("Sesión no autorizada. Consulta clientes antes de volver a intentar.",true);return;}
+      if(!response.ok)message="Edición de correo no confirmada (HTTP "+response.status+"). Consulta el listado antes de reintentar.";
+      else{const data=await response.json();if(ctx.id!==generation)return;accepted=Number(data?.id_cliente)===6&&[0,1].includes(data?.actualizados);}
+    }catch(e){if(ctx.id!==generation)return;}
+    if(ctx.id!==generation)return;
+    closeClient(true);const refreshGeneration=generation+1;await load();
+    if(token&&generation===refreshGeneration&&view==="2"){
+      const matches=records[2]&&!records[2].error?records[2].rows.filter(r=>Number(r.id_usuario)===6):[];
+      if(accepted&&matches.length===1&&isPilotClient(matches[0])&&matches[0].correo===email&&matches[0].nombre===oldName){message="Correo confirmado mediante nueva consulta. Acceso sin cambios.";problem=false;}
+      status(message,problem);
+    }
   }
   async function saveClientName(){
-    if(!clientOpen||clientStep!==2||!canEditClient(clientEditRow))return;
+    if(!clientOpen||clientEditField!=="nombre"||clientStep!==2||!canEditClient(clientEditRow))return;
     const error=clientError(2);if(error){$("client-message").textContent=error;return;}
     const name=clientName(),ctx=begin();
     clientSaving=true;$("client-next").disabled=true;$("client-back").disabled=true;$("cancel-client").disabled=true;
@@ -323,13 +363,14 @@
     event.preventDefault();if(!token||!clientOpen||clientSaving)return;
     const error=clientError(clientStep);if(error){$("client-message").textContent=error;return;}
     if(clientStep<2){clientStep=clientEditRow?2:clientStep+1;renderClient();return;}
-    return clientEditRow?saveClientName():saveClient();
+    return clientEditRow?(clientEditField==="correo"?saveClientEmail():saveClientName()):saveClient();
   });
-  $("client-back").addEventListener("click",()=>{if(clientOpen&&!clientSaving&&clientStep>0){clientStep=clientEditRow?0:clientStep-1;renderClient();}});
+  $("client-back").addEventListener("click",()=>{if(clientOpen&&!clientSaving&&clientStep>0){clientStep=clientEditRow?(clientEditField==="correo"?1:0):clientStep-1;renderClient();}});
   $("cancel-client").addEventListener("click",()=>closeClient());
   $("client-dialog").addEventListener("cancel",event=>{event.preventDefault();closeClient();});
   $("new-client").addEventListener("click",openClient);
   $("edit-client").addEventListener("click",openClientEdit);
+  $("edit-client-email").addEventListener("click",openClientEmailEdit);
   function capacity(){
     const height=$("tables").clientHeight;
     return height>0?Math.max(1,Math.min(12,Math.floor((height-52)/44))):4;
