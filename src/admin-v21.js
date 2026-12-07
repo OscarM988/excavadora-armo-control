@@ -31,12 +31,24 @@
   let accessDraft=null,accessSaving=false;
   function isAccessPilot(row){return Number(row?.id_usuario)===6&&PILOT_EMAILS.includes(row?.correo)&&row?.rol==="usuario"&&activeValue(row.activo)!==null;}
   function canChangeClientAccess(row){return CLIENT_ACCESS_RELEASED&&Boolean(token)&&view==="2"&&!accessSaving&&isAccessPilot(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row)&&records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===6));}
+  // V26: gates independientes; no activar antes de validar las guardias del servidor.
+  const UNIT_RELEASED=false, ASSIGNMENT_RELEASED=false;
+  let commercialDraft=null,commercialSaving=false,commercialSerial=0,eligibleVehicles=[];
+  const rowsOK=i=>Boolean(records[i]&&!records[i].error&&Array.isArray(records[i].rows));
+  const validAssignments=()=>rowsOK(3)&&records[3].rows.every(a=>validId(a.id_vehiculo)&&validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado));
+  const hasHistory=id=>records[3].rows.some(a=>Number(a.id_vehiculo)===Number(id));
+  const activeModels=()=>rowsOK(0)?records[0].rows.filter(m=>validId(m.id_modelo)&&activeValue(m.activo)===true):[];
+  const unitsSafe=()=>rowsOK(1)&&records[1].rows.every(u=>validId(u.id_unidad)&&validId(u.id_vehiculo)&&validId(u.id_modelo)&&["disponible","inactivo","asignado","exhibicion"].includes(u.estado_comercial));
+  const baseCommercial=()=>Boolean(token)&&!commercialSaving&&unitsSafe()&&validAssignments();
+  const freeUnits=()=>baseCommercial()?records[1].rows.filter(u=>u.estado_comercial==="disponible"&&!hasHistory(u.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(u.id_modelo))):[];
+  const activeClients=()=>rowsOK(2)?records[2].rows.filter(c=>validId(c.id_usuario)&&Number(c.id_usuario)!==6&&c.rol==="usuario"&&activeValue(c.activo)===true):[];
+  function canChangeUnit(row){return UNIT_RELEASED&&view==="1"&&baseCommercial()&&records[1].rows.includes(row)&&["inactivo","disponible"].includes(row.estado_comercial)&&!hasHistory(row.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(row.id_modelo));}
   let demoRead=null,demoReadSerial=0,demoRows=[],demoPage=0;
   const menu = Array.from($("admin-menu").querySelectorAll("button[data-view]"));
-  const allowed = new Set(sections.map(s=>s.path));
+  const allowed = new Set([...sections.map(s=>s.path),"/admin/unidades/elegibles"]);
   function node(tag,value){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e;}
   function status(message,error=false){$("status").textContent=message;$("status").dataset.error=String(error);}
-  function clean(){ closeAccess(true);closeClient(true);closeModel(true);closeRecord();$("new-client").hidden=true;$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
+  function clean(){ $("new-unit").hidden=true;$("new-assignment").hidden=true;closeCommercial(true);closeAccess(true);closeClient(true);closeModel(true);closeRecord();$("new-client").hidden=true;$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
   function reset(message,error=false){
     generation++;
     if(controller)controller.abort();
@@ -99,6 +111,11 @@
     access.textContent=activeValue(row.activo)===true?"Desactivar cliente":"Activar cliente";
     access.disabled=!canChangeClientAccess(row);
     access.title=CLIENT_ACCESS_RELEASED?"Cambiar acceso del cliente de prueba sin asignaciones":"Pendiente de publicar y validar backend V23.2C";
+    const unitAction=$("change-unit-state");
+    unitAction.hidden=section!==sections[1];
+    unitAction.disabled=!canChangeUnit(row);
+    unitAction.title=!UNIT_RELEASED?"Pendiente de validación integral del servidor":unitAction.disabled?"Unidad no elegible; requiere ausencia de asignaciones y modelo activo":"Cambiar disponibilidad";
+    unitAction.textContent=row.estado_comercial==="inactivo"?"Habilitar unidad":"Inactivar unidad";
     $("read-demo").hidden=section!==sections[4]||!validId(row.id_demo);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
     detailColumns(section).forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
@@ -317,6 +334,102 @@
   $("access-cancel").addEventListener("click",()=>closeAccess());
   $("access-dialog").addEventListener("cancel",event=>{event.preventDefault();closeAccess();});
   $("access-dialog").addEventListener("close",()=>{if(!$("access-dialog").open&&!accessSaving)closeAccess(true);});
+  function closeCommercial(force=false){
+    if(commercialSaving&&!force)return;
+    commercialSerial++;commercialDraft=null;commercialSaving=false;eligibleVehicles=[];
+    for(const id of ["commercial-identifier","commercial-observations","commercial-review","commercial-message"]) {$(id).value="";$(id).textContent="";}
+    for(const id of ["commercial-vehicle","commercial-model","commercial-client"])$(id).replaceChildren();
+    $("commercial-submit").disabled=false;$("commercial-cancel").disabled=false;
+    if($("commercial-dialog").open)$("commercial-dialog").close();
+  }
+  function fillChoices(id,rows,key,caption){
+    const select=$(id);select.replaceChildren();const placeholder=node("option","Selecciona…");placeholder.value="";select.append(placeholder);
+    for(const row of rows){const opt=node("option",caption(row));opt.value=String(row[key]);select.append(opt);}
+    select.value="";
+  }
+  function commercialDisplay(mode){
+    const row=commercialDraft?.row;
+    $("commercial-title").textContent=mode==="unit"?"Registrar unidad":mode==="state"?"Cambiar disponibilidad":"Nueva asignación";
+    $("commercial-vehicle-row").hidden=mode==="state";$("commercial-model-row").hidden=mode!=="unit";
+    $("commercial-identifier-row").hidden=mode!=="unit";$("commercial-client-row").hidden=mode!=="assignment";$("commercial-observations-row").hidden=mode!=="assignment";
+    $("commercial-note").textContent=mode==="unit"?"La unidad se registrará inactiva; no crea ni conecta hardware.":mode==="state"?"Solo se cambia el estado comercial. No se modifica el propietario ni se habilita control físico.":"Solo primera asignación, comprador activo y unidad disponible. Transferencias e historial requieren validación adicional.";
+    $("commercial-review").textContent=mode==="state"?row.identificador+" · "+row.estado_comercial+" → "+(row.estado_comercial==="inactivo"?"disponible":"inactivo"):"";
+    $("commercial-confirm").checked=false;$("commercial-message").textContent="";
+    $("commercial-dialog").showModal();
+  }
+  async function openUnit(){
+    if(!UNIT_RELEASED||view!=="1"||!baseCommercial()||!activeModels().length)return;
+    closeCommercial(true);closeRecord();
+    const serial=commercialSerial,ctx=begin();
+    $("new-unit").disabled=true;
+    try{
+      const data=await request("/admin/unidades/elegibles",ctx);
+      if(ctx.id!==generation||serial!==commercialSerial||view!=="1"||!token)return;
+      if(!Array.isArray(data)||!data.every(v=>validId(v?.id_vehiculo))||new Set(data.map(v=>Number(v.id_vehiculo))).size!==data.length)throw new Error("Lista no válida");
+      eligibleVehicles=data.filter(v=>!records[1].rows.some(u=>Number(u.id_vehiculo)===Number(v.id_vehiculo))&&!hasHistory(v.id_vehiculo));
+      if(!eligibleVehicles.length){status("No existen vehículos elegibles para registrar una unidad.",true);return;}
+      commercialDraft={mode:"unit"};
+      fillChoices("commercial-vehicle",eligibleVehicles,"id_vehiculo",v=>String(v.id_vehiculo)+" · "+String(v.nombre??"Vehículo"));
+      fillChoices("commercial-model",activeModels(),"id_modelo",m=>String(m.nombre??m.id_modelo));
+      commercialDisplay("unit");
+    }catch(e){if(ctx.id===generation&&serial===commercialSerial){if([401,403].includes(e.code))reset("Sesión no autorizada.",true);else status("No fue posible verificar los vehículos elegibles.",true);}}
+    finally{if(ctx.id===generation&&serial===commercialSerial&&token&&view==="1")$("new-unit").disabled=!UNIT_RELEASED||!baseCommercial()||!activeModels().length;}
+  }
+  function openUnitState(){
+    const row=selectedRecord?.row;
+    if(selectedRecord?.section!==sections[1]||!canChangeUnit(row))return;
+    closeCommercial(true);closeRecord();commercialDraft={mode:"state",row};commercialDisplay("state");
+  }
+  function openAssignment(){
+    if(!ASSIGNMENT_RELEASED||view!=="3"||!baseCommercial()||!freeUnits().length||!activeClients().length)return;
+    closeCommercial(true);closeRecord();commercialDraft={mode:"assignment"};
+    fillChoices("commercial-vehicle",freeUnits(),"id_vehiculo",u=>u.identificador);
+    fillChoices("commercial-client",activeClients(),"id_usuario",c=>c.nombre+" · #"+c.id_usuario);
+    commercialDisplay("assignment");
+  }
+  function commercialRequest(){
+    if(!commercialDraft||!baseCommercial())return null;
+    const {mode,row}=commercialDraft,vehicle=Number($("commercial-vehicle").value),model=Number($("commercial-model").value),client=Number($("commercial-client").value);
+    if(mode==="unit"&&UNIT_RELEASED&&view==="1"){
+      const identificador=$("commercial-identifier").value.trim().toUpperCase();
+      if(!eligibleVehicles.some(v=>Number(v.id_vehiculo)===vehicle)||hasHistory(vehicle)||records[1].rows.some(u=>Number(u.id_vehiculo)===vehicle||String(u.identificador).toUpperCase()===identificador)||!activeModels().some(m=>Number(m.id_modelo)===model)||!/^[A-Z0-9_-]{1,60}$/.test(identificador))return null;
+      return {method:"POST",path:"/admin/unidades",body:{id_vehiculo:vehicle,id_modelo:model,identificador,estado_comercial:"inactivo"}};
+    }
+    if(mode==="state"&&canChangeUnit(row))return {method:"PUT",path:"/admin/unidades/"+Number(row.id_unidad),body:{estado_comercial:row.estado_comercial==="inactivo"?"disponible":"inactivo"},row};
+    if(mode==="assignment"&&ASSIGNMENT_RELEASED&&view==="3"&&freeUnits().some(u=>Number(u.id_vehiculo)===vehicle)&&activeClients().some(c=>Number(c.id_usuario)===client)){
+      const obs=$("commercial-observations").value.trim();if(Array.from(obs).length>255)return null;
+      return {method:"POST",path:"/admin/asignaciones",body:{id_vehiculo:vehicle,id_usuario:client,observaciones:obs||null}};
+    }
+    return null;
+  }
+  async function saveCommercial(event){
+    event.preventDefault();
+    const req=commercialRequest();
+    if(!req||!$("commercial-dialog").open||!$("commercial-confirm").checked){$("commercial-message").textContent="Verifica los datos y confirma la operación.";return;}
+    const mode=commercialDraft.mode,ctx=begin();commercialSaving=true;$("commercial-submit").disabled=true;$("commercial-cancel").disabled=true;$("commercial-message").textContent="Guardando…";
+    let accepted=false,id=null,message="Operación no confirmada. Consulta los datos antes de reintentar.";
+    try{
+      const response=await fetch(API+req.path,{method:req.method,headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(req.body),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
+      if(ctx.id!==generation)return;
+      if([401,403].includes(response.status)){reset("Sesión no autorizada.",true);return;}
+      if(!response.ok)message="Operación no confirmada (HTTP "+response.status+"). No se reintentará automáticamente.";
+      else{const d=await response.json();if(ctx.id!==generation)return;id=mode==="unit"?d?.id_unidad:mode==="assignment"?d?.id_asignacion:req.row.id_unidad;accepted=validId(id)&&(mode!=="state"||d?.actualizados===1);}
+    }catch(e){if(ctx.id!==generation)return;}
+    if(ctx.id!==generation)return;
+    closeCommercial(true);const next=generation+1;await load();
+    if(!token||generation!==next)return;
+    let verified=false;
+    if(accepted&&mode==="unit"&&rowsOK(1)){const r=records[1].rows.filter(u=>Number(u.id_unidad)===Number(id));verified=r.length===1&&Number(r[0].id_vehiculo)===req.body.id_vehiculo&&Number(r[0].id_modelo)===req.body.id_modelo&&r[0].identificador===req.body.identificador&&r[0].estado_comercial==="inactivo";}
+    if(accepted&&mode==="state"&&rowsOK(1)){const r=records[1].rows.filter(u=>Number(u.id_unidad)===Number(id));verified=r.length===1&&r[0].identificador===req.row.identificador&&Number(r[0].id_vehiculo)===Number(req.row.id_vehiculo)&&Number(r[0].id_modelo)===Number(req.row.id_modelo)&&r[0].estado_comercial===req.body.estado_comercial;}
+    if(accepted&&mode==="assignment"&&rowsOK(3)&&rowsOK(1)){const r=records[3].rows.filter(a=>Number(a.id_asignacion)===Number(id));verified=r.length===1&&Number(r[0].id_vehiculo)===req.body.id_vehiculo&&Number(r[0].id_cliente)===req.body.id_usuario&&r[0].estado==="vigente"&&records[1].rows.some(u=>Number(u.id_vehiculo)===req.body.id_vehiculo&&u.estado_comercial==="asignado");}
+    status(verified?"Operación comercial confirmada mediante nueva consulta.":message,!verified);
+  }
+  $("new-unit").addEventListener("click",openUnit);
+  $("change-unit-state").addEventListener("click",openUnitState);
+  $("new-assignment").addEventListener("click",openAssignment);
+  $("commercial-form").addEventListener("submit",saveCommercial);
+  $("commercial-cancel").addEventListener("click",()=>closeCommercial());
+  $("commercial-dialog").addEventListener("cancel",event=>{event.preventDefault();closeCommercial();});
   function closeClient(force=false){
     if(clientSaving&&!force)return;
     clientOpen=false;clientStep=0;clientSaving=false;clientEditRow=null;clientEditField=null;
@@ -484,6 +597,8 @@
     const i=Number(view),entry=records[i],section=sections[i];
     $("new-model").hidden=view!=="0"||!entry||Boolean(entry.error);
     $("new-client").hidden=view!=="2"||!entry||Boolean(entry.error);
+    $("new-unit").hidden=view!=="1";$("new-unit").disabled=!UNIT_RELEASED||!baseCommercial()||!activeModels().length;
+    $("new-assignment").hidden=view!=="3";$("new-assignment").disabled=!ASSIGNMENT_RELEASED||!freeUnits().length||!activeClients().length;
     if(!section||!entry){$("record-count").textContent="Consulta no disponible.";return;}
     if(entry.error){$("record-count").textContent="Consulta no disponible.";$("record-filter").disabled=true;$("clear-filter").disabled=true;paint(section,[],entry.error);return;}
     $("record-filter").disabled=false;$("clear-filter").disabled=false;
@@ -499,11 +614,11 @@
   }
   function selectView(next,focus=false){
     if(!token||records.length!==sections.length||!["overview","0","1","2","3","4","5"].includes(next))return;
-    closeRecord();view=next;page=0;$("view-select").value=next;$("record-filter").value="";$("tables").replaceChildren();$("record-count").textContent="";
+    closeCommercial(true);closeRecord();view=next;page=0;$("view-select").value=next;$("record-filter").value="";$("tables").replaceChildren();$("record-count").textContent="";
     for(const button of menu){if(button.dataset.view===view)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");}
     const overview=view==="overview";$("overview").hidden=!overview;$("detail").hidden=overview;
     $("view-title").textContent=overview?"Dashboard":sections[Number(view)].title;
-    $("new-model").hidden=true;$("new-client").hidden=true;$("view-mode").textContent=view==="0"?"Catálogo":view==="2"?"Registro":"Solo consulta";
+    $("new-model").hidden=true;$("new-client").hidden=true;$("new-unit").hidden=true;$("new-assignment").hidden=true;$("view-mode").textContent=view==="0"?"Catálogo":view==="2"?"Registro":"Solo consulta";
     if(overview)paintOverview();else paintDetail();
     if(focus)$("view-title").focus();
   }
