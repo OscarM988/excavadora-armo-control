@@ -53,7 +53,7 @@
   const allowed = new Set([...sections.map(s=>s.path),"/admin/unidades/elegibles"]);
   function node(tag,value){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e;}
   function status(message,error=false){$("status").textContent=message;$("status").dataset.error=String(error);}
-  function clean(){ closeDemoDraft(true);$("new-demo-draft").hidden=true;$("new-unit").hidden=true;$("new-assignment").hidden=true;closeCommercial(true);closeAccess(true);closeClient(true);closeModel(true);closeRecord();$("new-client").hidden=true;$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
+  function clean(){ $("check-eligible").hidden=true;closeDemoDraft(true);$("new-demo-draft").hidden=true;$("new-unit").hidden=true;$("new-assignment").hidden=true;closeCommercial(true);closeAccess(true);closeClient(true);closeModel(true);closeRecord();$("new-client").hidden=true;$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
   function reset(message,error=false){
     generation++;
     if(controller)controller.abort();
@@ -476,6 +476,24 @@
     if(accepted&&mode==="assignment"&&rowsOK(3)&&rowsOK(1)){const r=records[3].rows.filter(a=>Number(a.id_asignacion)===Number(id));verified=r.length===1&&Number(r[0].id_vehiculo)===req.body.id_vehiculo&&Number(r[0].id_cliente)===req.body.id_usuario&&r[0].estado==="vigente"&&records[1].rows.some(u=>Number(u.id_vehiculo)===req.body.id_vehiculo&&u.estado_comercial==="asignado");}
     status(verified?"Operación comercial confirmada mediante nueva consulta.":message,!verified);
   }
+  async function checkEligibility(){
+    if(view!=="1"||!baseCommercial()||$("check-eligible").disabled)return;
+    const ctx=begin(),serial=commercialSerial;
+    $("check-eligible").disabled=true;status("Consultando elegibilidad comercial…");
+    try{
+      const data=await request("/admin/unidades/elegibles",ctx);
+      if(ctx.id!==generation||serial!==commercialSerial||view!=="1"||!token)return;
+      if(!Array.isArray(data)||!data.every(v=>validId(v?.id_vehiculo))||new Set(data.map(v=>Number(v.id_vehiculo))).size!==data.length||data.some(v=>records[1].rows.some(u=>Number(u.id_vehiculo)===Number(v.id_vehiculo))||hasHistory(v.id_vehiculo)))throw new Error("Lista inconsistente");
+      status("Vehículos elegibles comercialmente: "+data.length+". Consulta de solo lectura; alta V26 pendiente de validación real.");
+    }catch(e){
+      if(ctx.id!==generation||serial!==commercialSerial||view!=="1")return;
+      if([401,403].includes(e.code)){reset("Sesión no autorizada.",true);return;}
+      status("No se pudo confirmar la elegibilidad comercial.",true);
+    }finally{
+      if(ctx.id===generation&&serial===commercialSerial&&view==="1"&&token)$("check-eligible").disabled=!baseCommercial();
+    }
+  }
+  $("check-eligible").addEventListener("click",checkEligibility);
   $("new-unit").addEventListener("click",openUnit);
   $("change-unit-state").addEventListener("click",openUnitState);
   $("new-assignment").addEventListener("click",openAssignment);
@@ -650,6 +668,7 @@
     $("new-model").hidden=view!=="0"||!entry||Boolean(entry.error);
     $("new-client").hidden=view!=="2"||!entry||Boolean(entry.error);
     $("new-demo-draft").hidden=view!=="4";$("new-demo-draft").disabled=!canDraft();
+    $("check-eligible").hidden=view!=="1";$("check-eligible").disabled=!baseCommercial();
     $("new-unit").hidden=view!=="1";$("new-unit").disabled=!UNIT_RELEASED||!baseCommercial()||!activeModels().length;
     $("new-assignment").hidden=view!=="3";$("new-assignment").disabled=!ASSIGNMENT_RELEASED||!freeUnits().length||!activeClients().length;
     if(!section||!entry){$("record-count").textContent="Consulta no disponible.";return;}
@@ -671,7 +690,7 @@
     for(const button of menu){if(button.dataset.view===view)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");}
     const overview=view==="overview";$("overview").hidden=!overview;$("detail").hidden=overview;
     $("view-title").textContent=overview?"Dashboard":sections[Number(view)].title;
-    $("new-model").hidden=true;$("new-client").hidden=true;$("new-unit").hidden=true;$("new-assignment").hidden=true;$("new-demo-draft").hidden=true;$("view-mode").textContent=view==="0"?"Catálogo":view==="2"?"Registro":"Solo consulta";
+    $("new-model").hidden=true;$("new-client").hidden=true;$("new-unit").hidden=true;$("new-assignment").hidden=true;$("new-demo-draft").hidden=true;$("check-eligible").hidden=true;$("view-mode").textContent=view==="0"?"Catálogo":view==="2"?"Registro":"Solo consulta";
     if(overview)paintOverview();else paintDetail();
     if(focus)$("view-title").focus();
   }
