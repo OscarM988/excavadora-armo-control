@@ -22,7 +22,7 @@
   }
   let clientOpen=false,clientStep=0,clientSaving=false,clientEditRow=null,clientEditField=null;
   const CLIENT_NAME_RELEASED=true;
-  const CLIENT_EMAIL_RELEASED=false;
+  const CLIENT_EMAIL_RELEASED=true;
   const PILOT_EMAILS=["cliente-v21@example.com","cliente-v23@example.com"];
   function isPilotClient(row){return Number(row?.id_usuario)===6&&PILOT_EMAILS.includes(row?.correo)&&row?.rol==="usuario"&&activeValue(row.activo)===false;}
   function canEditClient(row){return CLIENT_NAME_RELEASED&&Boolean(token)&&view==="2"&&!clientSaving&&isPilotClient(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row));}
