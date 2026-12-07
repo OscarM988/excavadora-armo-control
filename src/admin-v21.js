@@ -13,11 +13,12 @@
   let token = null, generation = 0, controller = null;
   let records = [], view = "overview", page = 0, pageSize = 4, selectedRecord = null, part = 0;
   let modelDraft=null, modelStep=0, modelSaving=false;
-  // Mantener false hasta validar y desplegar la protección V23.1 en el servidor.
-  const MODEL_STATE_RELEASED=false;
+  // Publicación piloto V23.1: solo modelo de prueba verificado; la API conserva las guardias.
+  const MODEL_STATE_RELEASED=true;
+  const isPilotModel=row=>Number(row?.id_modelo)===4&&row?.codigo==="EXC-ARMO-PRUEBA-01";
   function activeValue(v){return v===true||v===1||v==="1"?true:v===false||v===0||v==="0"?false:null;}
   function canChangeModelState(row){
-    return MODEL_STATE_RELEASED&&Boolean(token)&&view==="0"&&!modelSaving&&validId(row?.id_modelo)&&activeValue(row.activo)!==null&&Boolean(records[0]&&!records[0].error&&records[0].rows.includes(row)&&records[1]&&!records[1].error&&records[1].rows.every(u=>validId(u.id_modelo))&&!records[1].rows.some(u=>Number(u.id_modelo)===Number(row.id_modelo)));
+    return MODEL_STATE_RELEASED&&isPilotModel(row)&&Boolean(token)&&view==="0"&&!modelSaving&&validId(row?.id_modelo)&&activeValue(row.activo)!==null&&Boolean(records[0]&&!records[0].error&&records[0].rows.includes(row)&&records[1]&&!records[1].error&&records[1].rows.every(u=>validId(u.id_modelo))&&!records[1].rows.some(u=>Number(u.id_modelo)===Number(row.id_modelo)));
   }
   let clientOpen=false,clientStep=0,clientSaving=false;
   let demoRead=null,demoReadSerial=0,demoRows=[],demoPage=0;
@@ -76,7 +77,7 @@
     toggle.hidden=section!==sections[0]||!validId(row.id_modelo)||activeValue(row.activo)===null;
     toggle.textContent=activeValue(row.activo)===true?"Desactivar":"Activar";
     toggle.disabled=!canChangeModelState(row);
-    toggle.title=!MODEL_STATE_RELEASED?"Pendiente de protección del servidor":toggle.disabled?"Cambio no disponible; verifica unidades y datos":"Solicitar cambio de estado";
+    toggle.title=!MODEL_STATE_RELEASED?"Pendiente de protección del servidor":!isPilotModel(row)?"Prueba piloto disponible solo para el modelo 4":toggle.disabled?"Cambio no disponible; verifica unidades y datos":"Solicitar cambio de estado";
     $("read-demo").hidden=section!==sections[4]||!validId(row.id_demo);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
     detailColumns(section).forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
