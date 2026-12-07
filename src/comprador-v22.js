@@ -2,28 +2,38 @@
 (()=>{
 const API="https://vehiculo-iot.duckdns.org/v43",$=id=>document.getElementById(id);
 let token=null,vehicles=[],generation=0,controller=null;
+const BUYER_DEMOS_RELEASED=false;
+let demos=[],demoSteps=[],demoIndex=0,demoSerial=0,demoController=null;
+function clearDemos(){
+ demoSerial++;if(demoController)demoController.abort();demoController=null;demos=[];demoSteps=[];demoIndex=0;
+ $("buyer-demo-select").replaceChildren();$("buyer-demo-detail").textContent="";$("buyer-demo-message").textContent="";$("buyer-demo-prev").disabled=true;$("buyer-demo-next").disabled=true;
+ if($("buyer-demo-dialog").open)$("buyer-demo-dialog").close();
+}
 const validId=v=>(typeof v==="number"||typeof v==="string"&&/^[1-9][0-9]*$/.test(v))&&Number.isSafeInteger(Number(v))&&Number(v)>0;
 const label=(v,fallback="—")=>typeof v==="string"&&v.trim()?v.slice(0,120):fallback;
 function status(s,error=false){$("status").textContent=s;$("status").dataset.error=String(error);}
 function begin(){if(controller)controller.abort();controller=new AbortController();return{id:++generation,signal:controller.signal};}
 function current(ctx){return ctx.id===generation;}
-function clearVehicle(){ $("vehicle-panel").hidden=true;$("identifier").textContent="—";$("vehicle-id").textContent="—";$("assignment").textContent="—";$("connection").textContent="—";}
+function clearVehicle(){ clearDemos();$("buyer-demos").hidden=true; $("vehicle-panel").hidden=true;$("identifier").textContent="—";$("vehicle-id").textContent="—";$("assignment").textContent="—";$("connection").textContent="—";}
 function clearList(){vehicles=[];$("vehicle").replaceChildren();clearVehicle();}
 function reset(message="Sesión cerrada.",error=false){generation++;if(controller)controller.abort();controller=null;token=null;clearList();$("password").value="";$("login-panel").hidden=false;$("buyer-panel").hidden=true;$("enter").disabled=false;$("refresh").disabled=false;status(message,error);}
 class HttpError extends Error{constructor(code){super("HTTP "+code);this.code=code;}}
 async function request(path,ctx,credentials){
  const login=path==="/usuario/auth/login";
  const idMatch=path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/estado$/);
- if(login!==Boolean(credentials)||(!login&&(!token||!(path==="/usuario/mis-vehiculos"||idMatch&&vehicles.some(v=>String(v.id)===idMatch[1])))))throw new Error("Solicitud no permitida");
+ const demoMatch=BUYER_DEMOS_RELEASED?path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/demos(?:\/([1-9][0-9]*)\/movimientos)?$/):null;
+ const demoAllowed=demoMatch&&vehicles.some(v=>String(v.id)===demoMatch[1])&&$("vehicle").value===demoMatch[1]&&(!demoMatch[2]||demos.some(d=>String(d.id_demo)===demoMatch[2]&&String(d.id_vehiculo)===demoMatch[1]));
+ if(login!==Boolean(credentials)||(!login&&(!token||!(path==="/usuario/mis-vehiculos"||idMatch&&vehicles.some(v=>String(v.id)===idMatch[1])||demoAllowed))))throw new Error("Solicitud no permitida");
  const headers={Accept:"application/json"};if(login)headers["Content-Type"]="application/json";else headers.Authorization="Bearer "+token;
  const res=await fetch(API+path,{method:login?"POST":"GET",headers,body:login?JSON.stringify(credentials):undefined,signal:ctx.signal,credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"});
  if(!res.ok)throw new HttpError(res.status);return await res.json();
 }
 function choose(){
  const selected=$("vehicle").value;const row=vehicles.find(v=>String(v.id)===selected);if(!row){clearVehicle();return null;}
- $("vehicle-panel").hidden=false;$("identifier").textContent=row.name;$("vehicle-id").textContent=String(row.id);$("assignment").textContent=row.date;$("connection").textContent="Sin consultar";return row;
+ $("vehicle-panel").hidden=false;$("buyer-demos").hidden=false;$("buyer-demos").disabled=!BUYER_DEMOS_RELEASED;$("identifier").textContent=row.name;$("vehicle-id").textContent=String(row.id);$("assignment").textContent=row.date;$("connection").textContent="Sin consultar";return row;
 }
 async function readState(ctx){
+ clearDemos();
  const row=choose();if(!row)return;
  $("connection").textContent="Consultando…";
  try{
@@ -60,5 +70,44 @@ $("login-form").addEventListener("submit",async e=>{
  finally{credentials.password="";if(current(ctx))$("enter").disabled=false;}
 });
 $("vehicle").addEventListener("change",async()=>{if(!token)return;const ctx=begin();$("refresh").disabled=true;await readState(ctx);if(current(ctx))$("refresh").disabled=false;});
+function paintDemo(){
+ $("buyer-demo-prev").disabled=demoIndex<=0;
+ $("buyer-demo-next").disabled=demoIndex>=demoSteps.length-1;
+ const step=demoSteps[demoIndex];
+ $("buyer-demo-detail").textContent=step?"Paso "+(demoIndex+1)+" de "+demoSteps.length+" · "+label(step.comando,"Comando #"+step.id_comando)+" · Duración: "+step.duracion_ms+" ms · Pausa: "+step.pausa_ms+" ms":"Sin movimientos registrados.";
+}
+function demoContext(){if(demoController)demoController.abort();demoController=new AbortController();return {serial:++demoSerial,gen:generation,vehicle:$("vehicle").value,signal:demoController.signal};}
+function demoCurrent(c){return token&&c.serial===demoSerial&&c.gen===generation&&c.vehicle===$("vehicle").value&&$("buyer-demo-dialog").open;}
+function demoError(e,c){if(!demoCurrent(c))return;if([401,403].includes(e.code)){reset("Acceso no autorizado o sesión vencida.",true);return;} $("buyer-demo-message").textContent="Consulta no disponible"+(e.code?" (HTTP "+e.code+")":"")+". No se ha ejecutado ninguna demostración.";}
+async function openDemos(){
+ if(!BUYER_DEMOS_RELEASED||!token||!vehicles.some(v=>String(v.id)===$("vehicle").value))return;
+ clearDemos();$("buyer-demo-dialog").showModal();
+ const c=demoContext();$("buyer-demo-message").textContent="Consultando demostraciones…";
+ try{
+ const data=await request("/usuario/vehiculos/"+c.vehicle+"/demos",c);
+ if(!demoCurrent(c))return;
+ if(!Array.isArray(data)||!data.every(d=>validId(d?.id_demo)&&String(d.id_vehiculo)===c.vehicle)||new Set(data.map(d=>Number(d.id_demo))).size!==data.length)throw new Error("Respuesta inválida");
+ demos=data;const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Selecciona una demostración";$("buyer-demo-select").append(placeholder);
+ for(const d of demos){const o=document.createElement("option");o.value=String(d.id_demo);o.textContent=label(d.nombre,"DEMO #"+d.id_demo);$("buyer-demo-select").append(o);}
+ $("buyer-demo-select").value="";$("buyer-demo-message").textContent=demos.length?demos.length+" demostración(es) disponibles. Solo consulta.":"No hay demostraciones disponibles.";
+ }catch(e){demoError(e,c);}
+}
+async function readDemo(){
+ const d=demos.find(d=>String(d.id_demo)===$("buyer-demo-select").value&&String(d.id_vehiculo)===$("vehicle").value);
+ const c=demoContext();demoSteps=[];demoIndex=0;paintDemo();if(!d||!demoCurrent(c))return;
+ $("buyer-demo-message").textContent="Consultando secuencia…";
+ try{
+ const data=await request("/usuario/vehiculos/"+c.vehicle+"/demos/"+Number(d.id_demo)+"/movimientos",c);
+ if(!demoCurrent(c)||$("buyer-demo-select").value!==String(d.id_demo))return;
+ if(!data||data.solo_lectura!==true||String(data.id_vehiculo)!==c.vehicle||Number(data.id_demo)!==Number(d.id_demo)||!Array.isArray(data.movimientos)||!data.movimientos.every(m=>validId(m?.id_comando)&&validId(m.orden)&&Number.isSafeInteger(Number(m.duracion_ms))&&Number(m.duracion_ms)>0&&m.pausa_ms!=null&&Number.isSafeInteger(Number(m.pausa_ms))&&Number(m.pausa_ms)>=0))throw new Error("Respuesta inválida");
+ demoSteps=data.movimientos;paintDemo();$("buyer-demo-message").textContent="Secuencia registrada · solo consulta. No ejecutada físicamente.";
+ }catch(e){demoError(e,c);}
+}
+$("buyer-demos").addEventListener("click",openDemos);
+$("buyer-demo-select").addEventListener("change",readDemo);
+$("buyer-demo-close").addEventListener("click",clearDemos);
+$("buyer-demo-dialog").addEventListener("cancel",e=>{e.preventDefault();clearDemos();});
+$("buyer-demo-prev").addEventListener("click",()=>{if(demoIndex>0){demoIndex--;paintDemo();}});
+$("buyer-demo-next").addEventListener("click",()=>{if(demoIndex<demoSteps.length-1){demoIndex++;paintDemo();}});
 $("refresh").addEventListener("click",load);$("logout").addEventListener("click",()=>reset());window.addEventListener("pagehide",()=>reset());
 })();
