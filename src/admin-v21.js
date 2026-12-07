@@ -21,7 +21,7 @@
     return MODEL_STATE_RELEASED&&isPilotModel(row)&&Boolean(token)&&view==="0"&&!modelSaving&&validId(row?.id_modelo)&&activeValue(row.activo)!==null&&Boolean(records[0]&&!records[0].error&&records[0].rows.includes(row)&&records[1]&&!records[1].error&&records[1].rows.every(u=>validId(u.id_modelo))&&!records[1].rows.some(u=>Number(u.id_modelo)===Number(row.id_modelo)));
   }
   let clientOpen=false,clientStep=0,clientSaving=false,clientEditRow=null;
-  const CLIENT_NAME_RELEASED=false;
+  const CLIENT_NAME_RELEASED=true;
   function isPilotClient(row){return Number(row?.id_usuario)===6&&row?.correo==="cliente-v21@example.com"&&row?.rol==="usuario"&&activeValue(row.activo)===false;}
   function canEditClient(row){return CLIENT_NAME_RELEASED&&Boolean(token)&&view==="2"&&!clientSaving&&isPilotClient(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row));}
   let demoRead=null,demoReadSerial=0,demoRows=[],demoPage=0;
