@@ -27,7 +27,7 @@
   function isPilotClient(row){return Number(row?.id_usuario)===6&&PILOT_EMAILS.includes(row?.correo)&&row?.rol==="usuario"&&activeValue(row.activo)===false;}
   function canEditClient(row){return CLIENT_NAME_RELEASED&&Boolean(token)&&view==="2"&&!clientSaving&&isPilotClient(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row));}
   function canEditClientEmail(row){return CLIENT_EMAIL_RELEASED&&canEditClient(row)&&Boolean(records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===6&&a.estado==="vigente"));}
-  const CLIENT_ACCESS_RELEASED=false;
+  const CLIENT_ACCESS_RELEASED=true;
   let accessDraft=null,accessSaving=false;
   function isAccessPilot(row){return Number(row?.id_usuario)===6&&PILOT_EMAILS.includes(row?.correo)&&row?.rol==="usuario"&&activeValue(row.activo)!==null;}
   function canChangeClientAccess(row){return CLIENT_ACCESS_RELEASED&&Boolean(token)&&view==="2"&&!accessSaving&&isAccessPilot(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row)&&records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===6));}
