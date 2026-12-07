@@ -8,7 +8,7 @@
     {title:"Clientes",path:"/admin/clientes",columns:[["ID","id_usuario"],["Nombre","nombre"],["Correo","correo"],["Activo","activo"]]},
     {title:"Asignaciones",path:"/admin/asignaciones",columns:[["Unidad comercial","identificador"],["Cliente","cliente"],["Inicio","fecha_inicio"],["Estado","estado"]],extra:[["ID asignación","id_asignacion"],["ID vehículo","id_vehiculo"],["ID cliente","id_cliente"],["Fin","fecha_fin"],["Observaciones","observaciones"]]},
     {title:"Demostraciones",path:"/admin/demos",columns:[["ID","id_demo"],["Nombre","nombre"],["Vehículo",r=>r.vehiculo??r.id_vehiculo],["Activo","activo"]],extra:[["ID vehículo","id_vehiculo"],["Descripción","descripcion"]]},
-    {title:"Auditoría (hasta 50)",path:"/admin/auditoria?limite=50",columns:[["Fecha","fecha_hora"],["Actor","actor"],["Acción","accion"],["Recurso","recurso"],["Resultado","resultado"]]}
+    {title:"Auditoría (hasta 50)",path:"/admin/auditoria?limite=50",columns:[["Fecha","fecha_hora"],["Actor","actor"],["Acción","accion"],["Recurso","recurso"],["Resultado","resultado"]],extra:[["ID auditoría","id_auditoria"],["ID actor","id_usuario"],["ID recurso","id_recurso"]]}
   ];
   let token = null, generation = 0, controller = null;
   let records = [], view = "overview", page = 0, pageSize = 4, selectedRecord = null, part = 0;
