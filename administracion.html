@@ -8,7 +8,7 @@
 <title>ARMO · Administración</title>
 <link rel="icon" href="./assets/armo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./assets/admin-v21.css?v=9">
-<script src="./src/admin-v21.js?v=23.2b-piloto" defer></script>
+<script src="./src/admin-v21.js?v=23.2c-piloto" defer></script>
 </head>
 <body>
 <header><div class="shell mast"><div class="brand"><img src="./assets/armo.svg" alt="" width="40" height="40"> ARMO</div><h1>Administración</h1></div></header>
@@ -60,7 +60,7 @@
 </section>
 </main>
 <dialog id="record-dialog" aria-labelledby="record-title">
-<div class="dialog-head"><h2 id="record-title">Detalle del registro</h2><button id="edit-model" type="button" hidden>Editar</button><button id="change-model-state" type="button" disabled hidden>Activar</button><button id="edit-client" type="button" disabled hidden>Editar nombre</button><button id="edit-client-email" type="button" disabled hidden>Editar correo</button><button id="read-demo" type="button" hidden>Secuencia</button><button id="close-record" type="button" class="secondary">Cerrar</button></div>
+<div class="dialog-head"><h2 id="record-title">Detalle del registro</h2><button id="edit-model" type="button" hidden>Editar</button><button id="change-model-state" type="button" disabled hidden>Activar</button><button id="edit-client" type="button" disabled hidden>Editar nombre</button><button id="edit-client-email" type="button" disabled hidden>Editar correo</button><button id="change-client-access" type="button" disabled hidden>Activar cliente</button><button id="read-demo" type="button" hidden>Secuencia</button><button id="close-record" type="button" class="secondary">Cerrar</button></div>
 <label for="record-field">Campo<select id="record-field"></select></label>
 <p id="field-value"></p>
 <div id="field-pagination" class="pager" hidden><button id="previous-field-part" type="button" class="secondary" aria-label="Fragmento anterior">‹</button><span id="field-page" aria-live="polite"></span><button id="next-field-part" type="button" class="secondary" aria-label="Fragmento siguiente">›</button></div>
@@ -88,11 +88,21 @@
 <div class="model-actions"><button id="client-back" class="secondary" type="button">Anterior</button><button id="client-next" type="submit">Siguiente</button></div>
 </form>
 </dialog>
+<dialog id="access-dialog" aria-labelledby="access-title">
+<div class="dialog-head"><h2 id="access-title">Acceso del cliente</h2><button id="access-cancel" class="secondary" type="button">Cancelar</button></div>
+<form id="access-form" novalidate>
+<p id="access-info"></p>
+<p id="access-explanation"></p>
+<div id="access-password-row" hidden><label for="access-password">Contraseña nueva<input id="access-password" type="password" autocomplete="new-password" maxlength="72" spellcheck="false"></label><label for="access-repeat">Repetir contraseña<input id="access-repeat" type="password" autocomplete="new-password" maxlength="72" spellcheck="false"></label></div>
+<p id="access-message" role="status" aria-live="polite"></p>
+<div class="model-actions"><button id="access-submit" type="submit">Confirmar cambio</button></div>
+</form>
+</dialog>
 <dialog id="demo-dialog" aria-labelledby="demo-title">
 <div class="dialog-head"><h2 id="demo-title">Secuencia registrada</h2><button id="demo-close" type="button" class="secondary">Cerrar</button></div>
 <p id="demo-message" role="status"></p><dl id="demo-fields"></dl>
 <div id="demo-pager" class="pager" hidden><button id="demo-prev" type="button" class="secondary" aria-label="Registro anterior">‹</button><span id="demo-page" aria-live="polite"></span><button id="demo-next" type="button" class="secondary" aria-label="Registro siguiente">›</button></div>
 </dialog>
-<footer class="shell">EXCAVADORA-ARMO · V23.2B · Administración (piloto)</footer>
+<footer class="shell">EXCAVADORA-ARMO · V23.2C · Administración (piloto)</footer>
 </body>
 </html>

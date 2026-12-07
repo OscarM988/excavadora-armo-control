@@ -27,12 +27,16 @@
   function isPilotClient(row){return Number(row?.id_usuario)===6&&PILOT_EMAILS.includes(row?.correo)&&row?.rol==="usuario"&&activeValue(row.activo)===false;}
   function canEditClient(row){return CLIENT_NAME_RELEASED&&Boolean(token)&&view==="2"&&!clientSaving&&isPilotClient(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row));}
   function canEditClientEmail(row){return CLIENT_EMAIL_RELEASED&&canEditClient(row)&&Boolean(records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===6&&a.estado==="vigente"));}
+  const CLIENT_ACCESS_RELEASED=true;
+  let accessDraft=null,accessSaving=false;
+  function isAccessPilot(row){return Number(row?.id_usuario)===6&&PILOT_EMAILS.includes(row?.correo)&&row?.rol==="usuario"&&activeValue(row.activo)!==null;}
+  function canChangeClientAccess(row){return CLIENT_ACCESS_RELEASED&&Boolean(token)&&view==="2"&&!accessSaving&&isAccessPilot(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row)&&records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===6));}
   let demoRead=null,demoReadSerial=0,demoRows=[],demoPage=0;
   const menu = Array.from($("admin-menu").querySelectorAll("button[data-view]"));
   const allowed = new Set(sections.map(s=>s.path));
   function node(tag,value){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e;}
   function status(message,error=false){$("status").textContent=message;$("status").dataset.error=String(error);}
-  function clean(){ closeClient(true);closeModel(true);closeRecord();$("new-client").hidden=true;$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
+  function clean(){ closeAccess(true);closeClient(true);closeModel(true);closeRecord();$("new-client").hidden=true;$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
   function reset(message,error=false){
     generation++;
     if(controller)controller.abort();
@@ -90,6 +94,11 @@
     $("edit-client-email").hidden=section!==sections[2]||!isPilotClient(row);
     $("edit-client-email").disabled=!canEditClientEmail(row);
     $("edit-client-email").title=CLIENT_EMAIL_RELEASED?"Editar correo del cliente de prueba sin asignaciones vigentes":"Pendiente de publicar backend V23.2B";
+    const access=$("change-client-access");
+    access.hidden=section!==sections[2]||!isAccessPilot(row);
+    access.textContent=activeValue(row.activo)===true?"Desactivar cliente":"Activar cliente";
+    access.disabled=!canChangeClientAccess(row);
+    access.title=CLIENT_ACCESS_RELEASED?"Cambiar acceso del cliente de prueba sin asignaciones":"Pendiente de publicar y validar backend V23.2C";
     $("read-demo").hidden=section!==sections[4]||!validId(row.id_demo);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
     detailColumns(section).forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
@@ -244,6 +253,70 @@
   $("new-model").addEventListener("click",()=>openModel());
   $("edit-model").addEventListener("click",()=>{if(selectedRecord?.section===sections[0])openModel(selectedRecord.row);});
   $("change-model-state").addEventListener("click",openModelState);
+  function clearAccessPassword(){
+    $("access-password").value="";$("access-repeat").value="";
+  }
+  function closeAccess(force=false){
+    if(accessSaving&&!force)return;
+    accessDraft=null;accessSaving=false;clearAccessPassword();
+    $("access-message").textContent="";
+    $("access-submit").disabled=false;$("access-cancel").disabled=false;
+    if($("access-dialog").open)$("access-dialog").close();
+  }
+  function openAccess(){
+    const row=selectedRecord?.row;
+    if(selectedRecord?.section!==sections[2]||!canChangeClientAccess(row))return;
+    closeAccess(true);closeRecord();
+    const target=!activeValue(row.activo);
+    accessDraft={row,target};
+    $("access-title").textContent=target?"Activar cliente":"Desactivar cliente";
+    $("access-info").textContent="Cliente #6 · "+String(row.nombre??"")+" · "+row.correo;
+    $("access-password-row").hidden=!target;
+    $("access-explanation").textContent=target?"Establece una contraseña nueva de al menos 12 caracteres y hasta 72 bytes UTF-8. No se enviará por correo.":"La cuenta quedará inactiva y su credencial se renovará. No se asignarán ni se moverán vehículos.";
+    $("access-submit").textContent=target?"Confirmar activación":"Confirmar desactivación";
+    $("access-dialog").showModal();
+  }
+  async function saveAccess(event){
+    event.preventDefault();
+    if(!accessDraft||!canChangeClientAccess(accessDraft.row)||!$("access-dialog").open)return;
+    const {row,target}=accessDraft;
+    if(activeValue(row.activo)!==!target)return;
+    let password=$("access-password").value;
+    if(target&&(Array.from(password).length<12||new TextEncoder().encode(password).length>72||!password.trim()||password.includes("\u0000")||password!==$("access-repeat").value)){
+      $("access-message").textContent="Usa una contraseña válida de 12 caracteres como mínimo, hasta 72 bytes, y repítela exactamente.";
+      return;
+    }
+    let body=target?JSON.stringify({password}):undefined;
+    password="";clearAccessPassword();
+    const ctx=begin();accessSaving=true;$("access-submit").disabled=true;$("access-cancel").disabled=true;$("access-message").textContent="Guardando…";
+    let accepted=false,problem=true,message="Cambio de acceso no confirmado. Consulta los datos antes de reintentar.";
+    try{
+      const options={method:"POST",headers:{Accept:"application/json",Authorization:"Bearer "+token},credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal};
+      if(target){options.headers["Content-Type"]="application/json";options.body=body;}
+      const pending=fetch(API+"/admin/clientes/6/"+(target?"activar":"desactivar"),options);
+      body=undefined;delete options.body;
+      const response=await pending;
+      if(ctx.id!==generation)return;
+      if([401,403].includes(response.status)){reset("Sesión no autorizada. Consulta clientes antes de volver a intentar.",true);return;}
+      if(!response.ok)message="Cambio de acceso no confirmado (HTTP "+response.status+"). Consulta los datos antes de reintentar.";
+      else{const data=await response.json();if(ctx.id!==generation)return;accepted=Number(data?.id_cliente)===6&&data?.activo===target;}
+    }catch(e){if(ctx.id!==generation)return;}
+    finally{body=undefined;clearAccessPassword();}
+    if(ctx.id!==generation)return;
+    closeAccess(true);const refreshGeneration=generation+1;await load();
+    if(token&&generation===refreshGeneration&&view==="2"){
+      const matches=records[2]&&!records[2].error?records[2].rows.filter(r=>Number(r.id_usuario)===6):[];
+      if(accepted&&matches.length===1&&isAccessPilot(matches[0])&&activeValue(matches[0].activo)===target&&matches[0].correo===row.correo&&matches[0].nombre===row.nombre){
+        message="Acceso confirmado mediante nueva consulta: "+(target?"activo.":"inactivo.");problem=false;
+      }
+      status(message,problem);
+    }
+  }
+  $("change-client-access").addEventListener("click",openAccess);
+  $("access-form").addEventListener("submit",saveAccess);
+  $("access-cancel").addEventListener("click",()=>closeAccess());
+  $("access-dialog").addEventListener("cancel",event=>{event.preventDefault();closeAccess();});
+  $("access-dialog").addEventListener("close",()=>{if(!$("access-dialog").open&&!accessSaving)closeAccess(true);});
   function closeClient(force=false){
     if(clientSaving&&!force)return;
     clientOpen=false;clientStep=0;clientSaving=false;clientEditRow=null;clientEditField=null;
