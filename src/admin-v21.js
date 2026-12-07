@@ -15,7 +15,7 @@
   let modelDraft=null, modelStep=0, modelSaving=false;
   // Publicación piloto V23.1: solo modelo de prueba verificado; la API conserva las guardias.
   const MODEL_STATE_RELEASED=true;
-  const isPilotModel=row=>Number(row?.id_modelo)===4&&row?.codigo==="EXC-ARMO-PRUEBA-01";
+  const isPilotModel=row=>validId(row?.id_modelo);
   function activeValue(v){return v===true||v===1||v==="1"?true:v===false||v===0||v==="0"?false:null;}
   function canChangeModelState(row){
     return MODEL_STATE_RELEASED&&isPilotModel(row)&&Boolean(token)&&view==="0"&&!modelSaving&&validId(row?.id_modelo)&&activeValue(row.activo)!==null&&Boolean(records[0]&&!records[0].error&&records[0].rows.includes(row)&&records[1]&&!records[1].error&&records[1].rows.every(u=>validId(u.id_modelo))&&!records[1].rows.some(u=>Number(u.id_modelo)===Number(row.id_modelo)));
@@ -24,13 +24,14 @@
   const CLIENT_NAME_RELEASED=true;
   const CLIENT_EMAIL_RELEASED=true;
   const PILOT_EMAILS=["cliente-v21@example.com","cliente-v23@example.com"];
-  function isPilotClient(row){return Number(row?.id_usuario)===6&&PILOT_EMAILS.includes(row?.correo)&&row?.rol==="usuario"&&activeValue(row.activo)===false;}
+  function clientEligible(row){return validId(row?.id_usuario)&&row.rol==="usuario"&&(Number(row.id_usuario)!==6||PILOT_EMAILS.includes(row.correo))&&validAssignments()&&!records[3].rows.some(a=>Number(a.id_cliente)===Number(row.id_usuario));}
+  function isPilotClient(row){return clientEligible(row)&&activeValue(row.activo)===false;}
   function canEditClient(row){return CLIENT_NAME_RELEASED&&Boolean(token)&&view==="2"&&!clientSaving&&isPilotClient(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row));}
-  function canEditClientEmail(row){return CLIENT_EMAIL_RELEASED&&canEditClient(row)&&Boolean(records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===6&&a.estado==="vigente"));}
+  function canEditClientEmail(row){return CLIENT_EMAIL_RELEASED&&canEditClient(row)&&Boolean(records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===Number(row.id_usuario)&&a.estado==="vigente"));}
   const CLIENT_ACCESS_RELEASED=true;
   let accessDraft=null,accessSaving=false;
-  function isAccessPilot(row){return Number(row?.id_usuario)===6&&PILOT_EMAILS.includes(row?.correo)&&row?.rol==="usuario"&&activeValue(row.activo)!==null;}
-  function canChangeClientAccess(row){return CLIENT_ACCESS_RELEASED&&Boolean(token)&&view==="2"&&!accessSaving&&isAccessPilot(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row)&&records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===6));}
+  function isAccessPilot(row){return clientEligible(row)&&activeValue(row.activo)!==null;}
+  function canChangeClientAccess(row){return CLIENT_ACCESS_RELEASED&&Boolean(token)&&view==="2"&&!accessSaving&&isAccessPilot(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row)&&records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===Number(row.id_usuario)));}
   // V26: gates independientes; no activar antes de validar las guardias del servidor.
   const UNIT_RELEASED=false, ASSIGNMENT_RELEASED=false;
   let commercialDraft=null,commercialSaving=false,commercialSerial=0,eligibleVehicles=[];
@@ -44,6 +45,7 @@
   const activeClients=()=>rowsOK(2)?records[2].rows.filter(c=>validId(c.id_usuario)&&Number(c.id_usuario)!==6&&c.rol==="usuario"&&activeValue(c.activo)===true):[];
   function canChangeUnit(row){return UNIT_RELEASED&&view==="1"&&baseCommercial()&&records[1].rows.includes(row)&&["inactivo","disponible"].includes(row.estado_comercial)&&!hasHistory(row.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(row.id_modelo));}
   const DEMO_DRAFT_RELEASED=false;
+  const B1_SEQUENCE_RELEASED=false;
   let demoDraft=null,demoDraftSaving=false;
   const draftUnits=()=>baseCommercial()?records[1].rows.filter(u=>u.estado_comercial==="inactivo"&&!hasHistory(u.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(u.id_modelo))):[];
   const canDraft=()=>DEMO_DRAFT_RELEASED&&view==="4"&&Boolean(token)&&!demoDraftSaving&&rowsOK(4)&&draftUnits().length>0;
@@ -104,18 +106,18 @@
     toggle.hidden=section!==sections[0]||!validId(row.id_modelo)||activeValue(row.activo)===null;
     toggle.textContent=activeValue(row.activo)===true?"Desactivar":"Activar";
     toggle.disabled=!canChangeModelState(row);
-    toggle.title=!MODEL_STATE_RELEASED?"Pendiente de protección del servidor":!isPilotModel(row)?"Prueba piloto disponible solo para el modelo 4":toggle.disabled?"Cambio no disponible; verifica unidades y datos":"Solicitar cambio de estado";
+    toggle.title=!MODEL_STATE_RELEASED?"Pendiente de protección del servidor":toggle.disabled?"Cambio no disponible; verifica unidades y datos":"Solicitar cambio de estado";
     $("edit-client").hidden=section!==sections[2]||!isPilotClient(row);
     $("edit-client").disabled=!canEditClient(row);
-    $("edit-client").title=CLIENT_NAME_RELEASED?"Editar nombre del cliente de prueba":"Pendiente de publicar backend V23.2A";
+    $("edit-client").title=CLIENT_NAME_RELEASED?"Editar nombre de cliente inactivo sin historial":"Pendiente de publicar backend V23.2A";
     $("edit-client-email").hidden=section!==sections[2]||!isPilotClient(row);
     $("edit-client-email").disabled=!canEditClientEmail(row);
-    $("edit-client-email").title=CLIENT_EMAIL_RELEASED?"Editar correo del cliente de prueba sin asignaciones vigentes":"Pendiente de publicar backend V23.2B";
+    $("edit-client-email").title=CLIENT_EMAIL_RELEASED?"Editar correo de cliente inactivo sin historial":"Pendiente de publicar backend V23.2B";
     const access=$("change-client-access");
     access.hidden=section!==sections[2]||!isAccessPilot(row);
     access.textContent=activeValue(row.activo)===true?"Desactivar cliente":"Activar cliente";
     access.disabled=!canChangeClientAccess(row);
-    access.title=CLIENT_ACCESS_RELEASED?"Cambiar acceso del cliente de prueba sin asignaciones":"Pendiente de publicar y validar backend V23.2C";
+    access.title=CLIENT_ACCESS_RELEASED?"Cambiar acceso de cuenta administrativa sin historial; el servidor confirma elegibilidad":"Pendiente de publicar y validar backend V23.2C";
     const unitAction=$("change-unit-state");
     unitAction.hidden=section!==sections[1];
     unitAction.disabled=!canChangeUnit(row);
@@ -124,6 +126,8 @@
     $("edit-demo-draft").hidden=section!==sections[4]||activeValue(row.activo)!==false;
     $("edit-demo-draft").disabled=!canEditDraft(row);
     $("read-demo").hidden=section!==sections[4]||!validId(row.id_demo);
+    $("edit-sequence").hidden=section!==sections[4]||activeValue(row.activo)!==false;
+    $("edit-sequence").disabled=!B1_SEQUENCE_RELEASED||!canEditDraft(row);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
     detailColumns(section).forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
     $("record-field").value="0";paintField();$("record-dialog").showModal();
@@ -175,6 +179,7 @@
   $("demo-draft-cancel").addEventListener("click",()=>closeDemoDraft());
   $("demo-draft-dialog").addEventListener("cancel",e=>{e.preventDefault();closeDemoDraft();});
   function closeDemo(){
+    closeSequence();
     demoReadSerial++;
     if(demoRead)demoRead.abort();
     demoRead=null;demoRows=[];demoPage=0;
@@ -215,6 +220,65 @@
     }catch(error){if(serial!==demoReadSerial||session!==generation)return;$("demo-message").textContent="Consulta no disponible"+(error.code?" (HTTP "+error.code+")":"")+". No se ha enviado ningún comando.";}
     finally{if(serial===demoReadSerial)demoRead=null;}
   }
+  let sequence=null,sequenceSerial=0,sequenceBusy=false;
+  function closeSequence(){
+    sequenceSerial++;sequence=null;sequenceBusy=false;
+    if($("sequence-dialog").open)$("sequence-dialog").close();
+    $("sequence-command").replaceChildren();$("sequence-steps").replaceChildren();$("sequence-confirm").checked=false;$("sequence-message").textContent="";
+  }
+  function sequenceValid(steps,commands){
+    return Array.isArray(steps)&&steps.length>=1&&steps.length<=20&&steps.every(p=>{const c=commands.find(x=>Number(x.id_comando)===p.id_comando);return c&&Number.isInteger(p.duracion_ms)&&p.duracion_ms>=100&&p.duracion_ms<=Math.min(500,Number(c.duracion_maxima_ms))&&Number.isInteger(p.pausa_ms)&&p.pausa_ms>=0&&p.pausa_ms<=1000;});
+  }
+  function paintSequence(){
+    $("sequence-steps").replaceChildren();
+    if(!sequence)return;
+    sequence.steps.forEach((p,i)=>{const item=node("li",String(i+1)+". "+(sequence.commands.find(c=>Number(c.id_comando)===p.id_comando)?.nombre??"Comando no disponible")+" · "+p.duracion_ms+" ms · pausa "+p.pausa_ms+" ms ");const b=node("button","Quitar");b.type="button";b.disabled=sequenceBusy;b.addEventListener("click",()=>{if(sequenceBusy||!sequence)return;sequence.steps.splice(i,1);$("sequence-confirm").checked=false;paintSequence();});item.append(b);$("sequence-steps").append(item);});
+    $("sequence-add").disabled=sequenceBusy||sequence.steps.length>=20||!sequence.commands.length;
+    $("sequence-save").disabled=sequenceBusy||!sequenceValid(sequence.steps,sequence.commands);
+  }
+  async function openSequence(){
+    const row=selectedRecord?.row;
+    if(!B1_SEQUENCE_RELEASED||selectedRecord?.section!==sections[4]||!canEditDraft(row))return;
+    closeRecord();closeSequence();const id=Number(row.id_demo),serial=sequenceSerial,session=generation;
+    $("sequence-message").textContent="Consultando comandos permitidos…";$("sequence-dialog").showModal();$("sequence-add").disabled=true;$("sequence-save").disabled=true;
+    try{
+      const response=await fetch(API+"/admin/demos/"+id+"/editor-datos",{method:"GET",headers:{Accept:"application/json",Authorization:"Bearer "+token},credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"});
+      if(serial!==sequenceSerial||session!==generation)return;
+      if([401,403].includes(response.status)){reset("Sesión no autorizada.",true);return;}
+      if(!response.ok)throw new Error("Consulta rechazada");
+      const d=await response.json();
+      if(serial!==sequenceSerial||session!==generation)return;
+      if(Number(d?.demo?.id_demo)!==id||Number(d.demo.id_vehiculo)!==Number(row.id_vehiculo)||activeValue(d.demo.activo)!==false||!Array.isArray(d.comandos)||!d.comandos.every(c=>validId(c.id_comando)&&typeof c.nombre==="string"&&Number.isInteger(Number(c.duracion_maxima_ms))&&Number(c.duracion_maxima_ms)>=100)||new Set(d.comandos.map(c=>Number(c.id_comando))).size!==d.comandos.length||!Array.isArray(d.movimientos))throw new Error("Datos no válidos");
+      const steps=d.movimientos.map(p=>({id_comando:Number(p.id_comando),duracion_ms:Number(p.duracion_ms),pausa_ms:Number(p.pausa_ms)}));
+      if(steps.length&&!sequenceValid(steps,d.comandos))throw new Error("Secuencia existente fuera de límites; requiere revisión");
+      sequence={row,id,commands:d.comandos,steps};
+      fillChoices("sequence-command",sequence.commands,"id_comando",c=>c.nombre+" (máx. "+Math.min(500,Number(c.duracion_maxima_ms))+" ms)");
+      $("sequence-message").textContent="Borrador inactivo. Guardar no ejecuta movimientos.";paintSequence();
+    }catch(e){if(serial===sequenceSerial&&session===generation)$("sequence-message").textContent="Editor no disponible. No se modificó la secuencia.";}
+  }
+  $("sequence-add").addEventListener("click",()=>{
+    if(!sequence||sequenceBusy||sequence.steps.length>=20)return;
+    const step={id_comando:Number($("sequence-command").value),duracion_ms:Number($("sequence-duration").value),pausa_ms:Number($("sequence-pause").value)};
+    if(!sequenceValid([step],sequence.commands)){$("sequence-message").textContent="Paso fuera de los límites autorizados.";return;}
+    sequence.steps.push(step);$("sequence-confirm").checked=false;paintSequence();
+  });
+  $("sequence-form").addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(!B1_SEQUENCE_RELEASED||!sequence||sequenceBusy||!canEditDraft(sequence.row)||!sequenceValid(sequence.steps,sequence.commands)||!$("sequence-confirm").checked)return;
+    const {id,steps}=sequence,ctx=begin(),serial=sequenceSerial;
+    sequenceBusy=true;paintSequence();let accepted=false;
+    try{
+      const response=await fetch(API+"/admin/demos/"+id+"/guardar-movimientos",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({movimientos:steps}),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
+      if(serial!==sequenceSerial||ctx.id!==generation)return;
+      if(response.status===401){reset("Sesión no autorizada.",true);return;}
+      if(response.ok){const d=await response.json();accepted=Number(d?.id_demo)===id&&d.movimientos_guardados===steps.length&&d.ejecutado_fisicamente===false;}
+    }catch(e){}
+    if(serial!==sequenceSerial||ctx.id!==generation)return;
+    closeSequence();await load();if(token&&view==="4")status(accepted?"Guardado informado por la API. Consulta la secuencia para verificar sus pasos.":"Guardado no confirmado. Consulta antes de reintentar.",!accepted);
+  });
+  $("edit-sequence").addEventListener("click",openSequence);
+  $("sequence-close").addEventListener("click",closeSequence);
+  $("sequence-dialog").addEventListener("cancel",e=>{e.preventDefault();closeSequence();});
   $("read-demo").addEventListener("click",readDemo);
   $("demo-close").addEventListener("click",closeDemo);
   $("demo-dialog").addEventListener("cancel",event=>{event.preventDefault();closeDemo();});
@@ -339,7 +403,7 @@
     const target=!activeValue(row.activo);
     accessDraft={row,target};
     $("access-title").textContent=target?"Activar cliente":"Desactivar cliente";
-    $("access-info").textContent="Cliente #6 · "+String(row.nombre??"")+" · "+row.correo;
+    $("access-info").textContent="Cliente #"+Number(row.id_usuario)+" · "+String(row.nombre??"")+" · "+row.correo;
     $("access-password-row").hidden=!target;
     $("access-explanation").textContent=target?"Establece una contraseña nueva de al menos 12 caracteres y hasta 72 bytes UTF-8. No se enviará por correo.":"La cuenta quedará inactiva y su credencial se renovará. No se asignarán ni se moverán vehículos.";
     $("access-submit").textContent=target?"Confirmar activación":"Confirmar desactivación";
@@ -362,19 +426,19 @@
     try{
       const options={method:"POST",headers:{Accept:"application/json",Authorization:"Bearer "+token},credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal};
       if(target){options.headers["Content-Type"]="application/json";options.body=body;}
-      const pending=fetch(API+"/admin/clientes/6/"+(target?"activar":"desactivar"),options);
+      const pending=fetch(API+"/admin/clientes/"+Number(row.id_usuario)+"/"+(target?"activar":"desactivar"),options);
       body=undefined;delete options.body;
       const response=await pending;
       if(ctx.id!==generation)return;
       if([401,403].includes(response.status)){reset("Sesión no autorizada. Consulta clientes antes de volver a intentar.",true);return;}
       if(!response.ok)message="Cambio de acceso no confirmado (HTTP "+response.status+"). Consulta los datos antes de reintentar.";
-      else{const data=await response.json();if(ctx.id!==generation)return;accepted=Number(data?.id_cliente)===6&&data?.activo===target;}
+      else{const data=await response.json();if(ctx.id!==generation)return;accepted=Number(data?.id_cliente)===Number(row.id_usuario)&&data?.activo===target;}
     }catch(e){if(ctx.id!==generation)return;}
     finally{body=undefined;clearAccessPassword();}
     if(ctx.id!==generation)return;
     closeAccess(true);const refreshGeneration=generation+1;await load();
     if(token&&generation===refreshGeneration&&view==="2"){
-      const matches=records[2]&&!records[2].error?records[2].rows.filter(r=>Number(r.id_usuario)===6):[];
+      const matches=records[2]&&!records[2].error?records[2].rows.filter(r=>Number(r.id_usuario)===Number(row.id_usuario)):[];
       if(accepted&&matches.length===1&&isAccessPilot(matches[0])&&activeValue(matches[0].activo)===target&&matches[0].correo===row.correo&&matches[0].nombre===row.nombre){
         message="Acceso confirmado mediante nueva consulta: "+(target?"activo.":"inactivo.");problem=false;
       }
@@ -512,9 +576,10 @@
     const name=clientName(),email=clientEmail();
     if(clientEditField==="correo"){
       if(!canEditClientEmail(clientEditRow))return "Edición de correo no disponible. Verifica los datos y las asignaciones.";
-      if(!PILOT_EMAILS.includes(email))return "Usa únicamente uno de los dos correos del piloto.";
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)||Array.from(email).length>150)return "Correo inválido.";
+      if(Number(clientEditRow.id_usuario)===6&&!PILOT_EMAILS.includes(email))return "La cuenta piloto conserva sus dos correos autorizados.";
       if(email===clientEditRow.correo)return "El correo no ha cambiado.";
-      if(records[2].rows.some(r=>Number(r.id_usuario)!==6&&String(r.correo??"").trim().toLowerCase()===email))return "El correo ya existe en el listado consultado.";
+      if(records[2].rows.some(r=>Number(r.id_usuario)!==Number(clientEditRow.id_usuario)&&String(r.correo??"").trim().toLowerCase()===email))return "El correo ya existe en el listado consultado.";
       return "";
     }
     if((step===0||step===2)&&(!name||Array.from(name).length>120))return "El nombre debe tener de 1 a 120 caracteres.";
@@ -531,8 +596,8 @@
     $("client-next").disabled=clientSaving;$("cancel-client").disabled=clientSaving;
     $("client-next").textContent=clientStep===2?(clientEditRow?"Confirmar cambio":"Registrar cliente"):"Siguiente";
     $("client-message").textContent="";
-    $("client-review-note").textContent=clientEditRow?(clientEditField==="correo"?"Solo se guardará el correo de prueba. El nombre, el acceso y las asignaciones no se modificarán.":"Solo se guardará el nombre. El correo, el acceso y las asignaciones no se modificarán."):"Se registrará un cliente real. No se asignarán vehículos ni se enviarán credenciales desde esta página.";
-    if(clientStep===2)$("client-review").textContent=clientEditRow?"Cliente #6 · "+(clientEditField==="correo"?clientEditRow.correo+" → "+clientEmail():String(clientEditRow.nombre)+" → "+clientName()):clientName()+" · "+clientEmail();
+    $("client-review-note").textContent=clientEditRow?(clientEditField==="correo"?"Solo se guardará el correo. El nombre, el acceso y las asignaciones no se modificarán.":"Solo se guardará el nombre. El correo, el acceso y las asignaciones no se modificarán."):"Se registrará un cliente real. No se asignarán vehículos ni se enviarán credenciales desde esta página.";
+    if(clientStep===2)$("client-review").textContent=clientEditRow?"Cliente #"+Number(clientEditRow.id_usuario)+" · "+(clientEditField==="correo"?clientEditRow.correo+" → "+clientEmail():String(clientEditRow.nombre)+" → "+clientName()):clientName()+" · "+clientEmail();
   }
   function openClient(){
     if(!token||view!=="2"||!records[2]||records[2].error||clientSaving)return;
@@ -551,21 +616,21 @@
   async function saveClientEmail(){
     if(!clientOpen||clientEditField!=="correo"||clientStep!==2||!canEditClientEmail(clientEditRow))return;
     const error=clientError(2);if(error){$("client-message").textContent=error;return;}
-    const email=clientEmail(),oldName=clientEditRow.nombre,ctx=begin();
+    const email=clientEmail(),oldName=clientEditRow.nombre,id=Number(clientEditRow.id_usuario),ctx=begin();
     clientSaving=true;$("client-next").disabled=true;$("client-back").disabled=true;$("cancel-client").disabled=true;
     $("client-message").textContent="Guardando…";
     let message="Cambio de correo no confirmado. Consulta el listado antes de reintentar.",problem=true,accepted=false;
     try{
-      const response=await fetch(API+"/admin/clientes/6/correo",{method:"PUT",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({correo:email}),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
+      const response=await fetch(API+"/admin/clientes/"+id+"/correo",{method:"PUT",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({correo:email}),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
       if(ctx.id!==generation)return;
       if([401,403].includes(response.status)){reset("Sesión no autorizada. Consulta clientes antes de volver a intentar.",true);return;}
       if(!response.ok)message="Edición de correo no confirmada (HTTP "+response.status+"). Consulta el listado antes de reintentar.";
-      else{const data=await response.json();if(ctx.id!==generation)return;accepted=Number(data?.id_cliente)===6&&[0,1].includes(data?.actualizados);}
+      else{const data=await response.json();if(ctx.id!==generation)return;accepted=Number(data?.id_cliente)===id&&[0,1].includes(data?.actualizados);}
     }catch(e){if(ctx.id!==generation)return;}
     if(ctx.id!==generation)return;
     closeClient(true);const refreshGeneration=generation+1;await load();
     if(token&&generation===refreshGeneration&&view==="2"){
-      const matches=records[2]&&!records[2].error?records[2].rows.filter(r=>Number(r.id_usuario)===6):[];
+      const matches=records[2]&&!records[2].error?records[2].rows.filter(r=>Number(r.id_usuario)===id):[];
       if(accepted&&matches.length===1&&isPilotClient(matches[0])&&matches[0].correo===email&&matches[0].nombre===oldName){message="Correo confirmado mediante nueva consulta. Acceso sin cambios.";problem=false;}
       status(message,problem);
     }
@@ -573,21 +638,21 @@
   async function saveClientName(){
     if(!clientOpen||clientEditField!=="nombre"||clientStep!==2||!canEditClient(clientEditRow))return;
     const error=clientError(2);if(error){$("client-message").textContent=error;return;}
-    const name=clientName(),ctx=begin();
+    const name=clientName(),id=Number(clientEditRow.id_usuario),ctx=begin();
     clientSaving=true;$("client-next").disabled=true;$("client-back").disabled=true;$("cancel-client").disabled=true;
     $("client-message").textContent="Guardando…";
     let message="Cambio no confirmado. Consulta el listado antes de reintentar.",problem=true,accepted=false;
     try{
-      const response=await fetch(API+"/admin/clientes/6/nombre",{method:"PUT",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({nombre:name}),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
+      const response=await fetch(API+"/admin/clientes/"+id+"/nombre",{method:"PUT",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({nombre:name}),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
       if(ctx.id!==generation)return;
       if([401,403].includes(response.status)){reset("Sesión no autorizada. Consulta clientes antes de volver a intentar.",true);return;}
       if(!response.ok)message="Edición no confirmada (HTTP "+response.status+"). Consulta el listado antes de reintentar.";
-      else{const data=await response.json();if(ctx.id!==generation)return;accepted=Number(data?.id_cliente)===6&&[0,1].includes(data?.actualizados);}
+      else{const data=await response.json();if(ctx.id!==generation)return;accepted=Number(data?.id_cliente)===id&&[0,1].includes(data?.actualizados);}
     }catch(e){if(ctx.id!==generation)return;}
     if(ctx.id!==generation)return;
     closeClient(true);const refreshGeneration=generation+1;await load();
     if(token&&generation===refreshGeneration&&view==="2"){
-      const matches=records[2]&&!records[2].error?records[2].rows.filter(r=>Number(r.id_usuario)===6):[];
+      const matches=records[2]&&!records[2].error?records[2].rows.filter(r=>Number(r.id_usuario)===id):[];
       if(accepted&&matches.length===1&&isPilotClient(matches[0])&&matches[0].nombre===name){message="Nombre confirmado mediante nueva consulta. Acceso sin cambios.";problem=false;}
       status(message,problem);
     }
