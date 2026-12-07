@@ -43,12 +43,17 @@
   const freeUnits=()=>baseCommercial()?records[1].rows.filter(u=>u.estado_comercial==="disponible"&&!hasHistory(u.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(u.id_modelo))):[];
   const activeClients=()=>rowsOK(2)?records[2].rows.filter(c=>validId(c.id_usuario)&&Number(c.id_usuario)!==6&&c.rol==="usuario"&&activeValue(c.activo)===true):[];
   function canChangeUnit(row){return UNIT_RELEASED&&view==="1"&&baseCommercial()&&records[1].rows.includes(row)&&["inactivo","disponible"].includes(row.estado_comercial)&&!hasHistory(row.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(row.id_modelo));}
+  const DEMO_DRAFT_RELEASED=false;
+  let demoDraft=null,demoDraftSaving=false;
+  const draftUnits=()=>baseCommercial()?records[1].rows.filter(u=>u.estado_comercial==="inactivo"&&!hasHistory(u.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(u.id_modelo))):[];
+  const canDraft=()=>DEMO_DRAFT_RELEASED&&view==="4"&&Boolean(token)&&!demoDraftSaving&&rowsOK(4)&&draftUnits().length>0;
+  const canEditDraft=row=>canDraft()&&records[4].rows.includes(row)&&validId(row.id_demo)&&activeValue(row.activo)===false&&draftUnits().some(u=>Number(u.id_vehiculo)===Number(row.id_vehiculo));
   let demoRead=null,demoReadSerial=0,demoRows=[],demoPage=0;
   const menu = Array.from($("admin-menu").querySelectorAll("button[data-view]"));
   const allowed = new Set([...sections.map(s=>s.path),"/admin/unidades/elegibles"]);
   function node(tag,value){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;return e;}
   function status(message,error=false){$("status").textContent=message;$("status").dataset.error=String(error);}
-  function clean(){ $("new-unit").hidden=true;$("new-assignment").hidden=true;closeCommercial(true);closeAccess(true);closeClient(true);closeModel(true);closeRecord();$("new-client").hidden=true;$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
+  function clean(){ closeDemoDraft(true);$("new-demo-draft").hidden=true;$("new-unit").hidden=true;$("new-assignment").hidden=true;closeCommercial(true);closeAccess(true);closeClient(true);closeModel(true);closeRecord();$("new-client").hidden=true;$("new-model").hidden=true;page=0;records=[];$("pagination").hidden=true;$("summary").replaceChildren();$("tables").replaceChildren();$("assignment-summary").replaceChildren();$("record-filter").value="";$("record-count").textContent="";$("dashboard").hidden=true; }
   function reset(message,error=false){
     generation++;
     if(controller)controller.abort();
@@ -116,12 +121,59 @@
     unitAction.disabled=!canChangeUnit(row);
     unitAction.title=!UNIT_RELEASED?"Pendiente de validación integral del servidor":unitAction.disabled?"Unidad no elegible; requiere ausencia de asignaciones y modelo activo":"Cambiar disponibilidad";
     unitAction.textContent=row.estado_comercial==="inactivo"?"Habilitar unidad":"Inactivar unidad";
+    $("edit-demo-draft").hidden=section!==sections[4]||activeValue(row.activo)!==false;
+    $("edit-demo-draft").disabled=!canEditDraft(row);
     $("read-demo").hidden=section!==sections[4]||!validId(row.id_demo);
     $("record-title").textContent="Detalle · "+section.title;$("record-field").replaceChildren();
     detailColumns(section).forEach(([label],i)=>{const option=node("option",label);option.value=String(i);$("record-field").append(option);});
     $("record-field").value="0";paintField();$("record-dialog").showModal();
   }
   function validId(value){return (typeof value==="number"||typeof value==="string"&&/^[1-9][0-9]*$/.test(value))&&Number.isSafeInteger(Number(value))&&Number(value)>0;}
+  function closeDemoDraft(force=false){
+    if(demoDraftSaving&&!force)return;
+    demoDraft=null;demoDraftSaving=false;
+    for(const id of ["demo-draft-name","demo-draft-description"])$(id).value="";
+    $("demo-draft-vehicle").replaceChildren();$("demo-draft-confirm").checked=false;
+    $("demo-draft-message").textContent="";$("demo-draft-save").disabled=false;$("demo-draft-cancel").disabled=false;
+    if($("demo-draft-dialog").open)$("demo-draft-dialog").close();
+  }
+  function openDemoDraft(row=null){
+    if(!canDraft()||(row&&!canEditDraft(row)))return;
+    closeRecord();closeDemoDraft(true);demoDraft={row};
+    $("demo-draft-title").textContent=row?"Editar borrador #"+row.id_demo:"Nueva demostración inactiva";
+    fillChoices("demo-draft-vehicle",draftUnits(),"id_vehiculo",u=>u.identificador);
+    $("demo-draft-vehicle").disabled=Boolean(row);
+    if(row){$("demo-draft-vehicle").value=String(row.id_vehiculo);$("demo-draft-name").value=String(row.nombre??"");$("demo-draft-description").value=String(row.descripcion??"");}
+    $("demo-draft-dialog").showModal();
+  }
+  async function saveDemoDraft(event){
+    event.preventDefault();
+    if(!demoDraft||!canDraft()||!$("demo-draft-dialog").open)return;
+    const row=demoDraft.row,vehicle=Number($("demo-draft-vehicle").value),nombre=$("demo-draft-name").value.trim(),descripcion=$("demo-draft-description").value.trim()||null;
+    if(!nombre||Array.from(nombre).length>80||(descripcion&&Array.from(descripcion).length>255)||!draftUnits().some(u=>Number(u.id_vehiculo)===vehicle)||(row&&(!canEditDraft(row)||Number(row.id_vehiculo)!==vehicle))||!$("demo-draft-confirm").checked){
+      $("demo-draft-message").textContent="Revisa los datos y confirma el borrador inactivo.";return;
+    }
+    const ctx=begin();demoDraftSaving=true;$("demo-draft-save").disabled=true;$("demo-draft-cancel").disabled=true;
+    let id=null,accepted=false,message="Borrador no confirmado. Consulta el listado antes de reintentar.";
+    try{
+      const response=await fetch(API+"/admin/demos"+(row?"/"+Number(row.id_demo):""),{method:row?"PUT":"POST",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(row?{nombre,descripcion,activo:false}:{id_vehiculo:vehicle,nombre,descripcion}),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:ctx.signal});
+      if(ctx.id!==generation)return;
+      if([401,403].includes(response.status)){reset("Sesión no autorizada.",true);return;}
+      if(!response.ok)message="Borrador no confirmado (HTTP "+response.status+"). No se reintentará automáticamente.";
+      else{const data=await response.json();if(ctx.id!==generation)return;id=data?.id_demo;accepted=validId(id)&&data?.activo===false&&(!row||Number(id)===Number(row.id_demo));}
+    }catch(e){if(ctx.id!==generation)return;}
+    if(ctx.id!==generation)return;
+    closeDemoDraft(true);const next=generation+1;await load();
+    if(!token||generation!==next)return;
+    const found=rowsOK(4)?records[4].rows.filter(d=>Number(d.id_demo)===Number(id)):[];
+    const ok=accepted&&found.length===1&&Number(found[0].id_vehiculo)===vehicle&&activeValue(found[0].activo)===false&&found[0].nombre===nombre&&(found[0].descripcion??null)===descripcion;
+    status(ok?"Borrador inactivo confirmado mediante nueva consulta.":message,!ok);
+  }
+  $("new-demo-draft").addEventListener("click",()=>openDemoDraft());
+  $("edit-demo-draft").addEventListener("click",()=>{if(selectedRecord?.section===sections[4])openDemoDraft(selectedRecord.row);});
+  $("demo-draft-form").addEventListener("submit",saveDemoDraft);
+  $("demo-draft-cancel").addEventListener("click",()=>closeDemoDraft());
+  $("demo-draft-dialog").addEventListener("cancel",e=>{e.preventDefault();closeDemoDraft();});
   function closeDemo(){
     demoReadSerial++;
     if(demoRead)demoRead.abort();
@@ -597,6 +649,7 @@
     const i=Number(view),entry=records[i],section=sections[i];
     $("new-model").hidden=view!=="0"||!entry||Boolean(entry.error);
     $("new-client").hidden=view!=="2"||!entry||Boolean(entry.error);
+    $("new-demo-draft").hidden=view!=="4";$("new-demo-draft").disabled=!canDraft();
     $("new-unit").hidden=view!=="1";$("new-unit").disabled=!UNIT_RELEASED||!baseCommercial()||!activeModels().length;
     $("new-assignment").hidden=view!=="3";$("new-assignment").disabled=!ASSIGNMENT_RELEASED||!freeUnits().length||!activeClients().length;
     if(!section||!entry){$("record-count").textContent="Consulta no disponible.";return;}
@@ -614,11 +667,11 @@
   }
   function selectView(next,focus=false){
     if(!token||records.length!==sections.length||!["overview","0","1","2","3","4","5"].includes(next))return;
-    closeCommercial(true);closeRecord();view=next;page=0;$("view-select").value=next;$("record-filter").value="";$("tables").replaceChildren();$("record-count").textContent="";
+    closeDemoDraft(true);closeCommercial(true);closeRecord();view=next;page=0;$("view-select").value=next;$("record-filter").value="";$("tables").replaceChildren();$("record-count").textContent="";
     for(const button of menu){if(button.dataset.view===view)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");}
     const overview=view==="overview";$("overview").hidden=!overview;$("detail").hidden=overview;
     $("view-title").textContent=overview?"Dashboard":sections[Number(view)].title;
-    $("new-model").hidden=true;$("new-client").hidden=true;$("new-unit").hidden=true;$("new-assignment").hidden=true;$("view-mode").textContent=view==="0"?"Catálogo":view==="2"?"Registro":"Solo consulta";
+    $("new-model").hidden=true;$("new-client").hidden=true;$("new-unit").hidden=true;$("new-assignment").hidden=true;$("new-demo-draft").hidden=true;$("view-mode").textContent=view==="0"?"Catálogo":view==="2"?"Registro":"Solo consulta";
     if(overview)paintOverview();else paintDetail();
     if(focus)$("view-title").focus();
   }
