@@ -251,3 +251,17 @@ dialog::backdrop{background:#18332f88}
 #demo-fields dt{font-size:.78rem;color:#50645e}
 #demo-fields dd{margin:0;overflow-wrap:anywhere;font-weight:600}
 #demo-pager{justify-content:center}
+
+/* V26 commercial forms: compact controls and bounded dialog. */
+#commercial-dialog{width:min(500px,calc(100% - 24px));max-height:calc(100dvh - 16px);padding:12px;overflow:auto}
+#commercial-form{display:grid;gap:8px}
+#commercial-form input:not([type=checkbox]),#commercial-form select,#commercial-form textarea{width:100%;min-width:0;min-height:36px;font:inherit;border:1px solid #83988f;border-radius:7px;padding:6px 8px;background:white;color:var(--brand)}
+#commercial-form input[type=checkbox]{width:auto;min-height:0;accent-color:var(--brand);vertical-align:middle}
+#commercial-message{color:#a12622;font-size:.82rem}
+@media(max-height:440px){#commercial-dialog{padding:8px}#commercial-form{gap:4px}}
+
+#demo-draft-dialog{width:min(500px,calc(100% - 24px));max-height:calc(100dvh - 16px);padding:12px;overflow:auto}
+#demo-draft-form{display:grid;gap:6px}
+#demo-draft-form input:not([type=checkbox]),#demo-draft-form select,#demo-draft-form textarea{width:100%;min-width:0;font:inherit;border:1px solid #83988f;border-radius:7px;background:white;color:var(--brand);padding:6px 8px;min-height:36px}
+#demo-draft-form input[type=checkbox]{width:auto;min-height:0;vertical-align:middle;accent-color:var(--brand)}
+#demo-draft-message{color:#a12622;font-size:.82rem}
