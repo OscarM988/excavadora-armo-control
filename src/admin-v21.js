@@ -13,7 +13,7 @@
   let token = null, generation = 0, controller = null;
   let records = [], view = "overview", page = 0, pageSize = 4, selectedRecord = null, part = 0;
   let modelDraft=null, modelStep=0, modelSaving=false;
-  // Publicación piloto V23.1: solo modelo de prueba verificado; la API conserva las guardias.
+  // B1: la API comprueba unidades y capacidades antes de cambiar el estado.
   const MODEL_STATE_RELEASED=true;
   const isPilotModel=row=>validId(row?.id_modelo);
   function activeValue(v){return v===true||v===1||v==="1"?true:v===false||v===0||v==="0"?false:null;}
@@ -24,7 +24,12 @@
   const CLIENT_NAME_RELEASED=true;
   const CLIENT_EMAIL_RELEASED=true;
   const PILOT_EMAILS=["cliente-v21@example.com","cliente-v23@example.com"];
-  function clientEligible(row){return validId(row?.id_usuario)&&row.rol==="usuario"&&(Number(row.id_usuario)!==6||PILOT_EMAILS.includes(row.correo))&&validAssignments()&&!records[3].rows.some(a=>Number(a.id_cliente)===Number(row.id_usuario));}
+  function administrativeClient(row){
+    if(!validId(row?.id_usuario)||row.rol!=="usuario")return false;
+    if(Number(row.id_usuario)===6)return PILOT_EMAILS.includes(row.correo);
+    return rowsOK(5)&&records[5].rows.some(a=>a.accion==="CREAR"&&a.recurso==="cliente"&&a.resultado==="exito"&&validId(a.id_recurso)&&Number(a.id_recurso)===Number(row.id_usuario));
+  }
+  function clientEligible(row){return administrativeClient(row)&&validAssignments()&&!records[3].rows.some(a=>Number(a.id_cliente)===Number(row.id_usuario));}
   function isPilotClient(row){return clientEligible(row)&&activeValue(row.activo)===false;}
   function canEditClient(row){return CLIENT_NAME_RELEASED&&Boolean(token)&&view==="2"&&!clientSaving&&isPilotClient(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row));}
   function canEditClientEmail(row){return CLIENT_EMAIL_RELEASED&&canEditClient(row)&&Boolean(records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===Number(row.id_usuario)&&a.estado==="vigente"));}
