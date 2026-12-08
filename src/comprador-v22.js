@@ -16,7 +16,7 @@ const label=(v,fallback="—")=>typeof v==="string"&&v.trim()?v.slice(0,120):fal
 function status(s,error=false){$("status").textContent=s;$("status").dataset.error=String(error);}
 function begin(){if(controller)controller.abort();controller=new AbortController();return{id:++generation,signal:controller.signal};}
 function current(ctx){return ctx.id===generation;}
-function clearVehicle(){ stopMonitor();clearMonitor();clearHistory();clearCapabilities();clearDemos();$("buyer-demos").hidden=true; $("vehicle-panel").hidden=true;$("identifier").textContent="—";$("vehicle-id").textContent="—";$("assignment").textContent="—";$("connection").textContent="—";}
+function clearVehicle(){ $("buyer-control-open").disabled=true;closeLocalControl();stopMonitor();clearMonitor();clearHistory();clearCapabilities();clearDemos();$("buyer-demos").hidden=true; $("vehicle-panel").hidden=true;$("identifier").textContent="—";$("vehicle-id").textContent="—";$("assignment").textContent="—";$("connection").textContent="—";}
 function clearList(){vehicles=[];$("vehicle").replaceChildren();clearVehicle();}
 function reset(message="Sesión cerrada.",error=false){generation++;if(controller)controller.abort();controller=null;token=null;clearList();$("password").value="";$("login-panel").hidden=false;$("buyer-panel").hidden=true;$("enter").disabled=false;$("refresh").disabled=false;status(message,error);}
 class HttpError extends Error{constructor(code){super("HTTP "+code);this.code=code;}}
@@ -34,10 +34,10 @@ async function request(path,ctx,credentials){
 }
 function choose(){
  const selected=$("vehicle").value;const row=vehicles.find(v=>String(v.id)===selected);if(!row){clearVehicle();return null;}
- $("history-open").disabled=!BUYER_HISTORY_RELEASED;$("vehicle-panel").hidden=false;$("buyer-demos").hidden=false;$("buyer-demos").disabled=!BUYER_DEMOS_RELEASED;$("identifier").textContent=row.name;$("vehicle-id").textContent=String(row.id);$("assignment").textContent=row.date;$("connection").textContent="Sin consultar";return row;
+ $("buyer-control-open").disabled=false;$("history-open").disabled=!BUYER_HISTORY_RELEASED;$("vehicle-panel").hidden=false;$("buyer-demos").hidden=false;$("buyer-demos").disabled=!BUYER_DEMOS_RELEASED;$("identifier").textContent=row.name;$("vehicle-id").textContent=String(row.id);$("assignment").textContent=row.date;$("connection").textContent="Sin consultar";return row;
 }
 async function readState(ctx){
- stopMonitor();clearMonitor();clearHistory();clearCapabilities();clearDemos();
+ closeLocalControl();stopMonitor();clearMonitor();clearHistory();clearCapabilities();clearDemos();
  const row=choose();if(!row)return;
  $("connection").textContent="Consultando…";
  try{
@@ -147,6 +147,38 @@ async function openHistory(){
 $("history-open").addEventListener("click",openHistory);
 $("history-close").addEventListener("click",clearHistory);
 $("history-dialog").addEventListener("cancel",e=>{e.preventDefault();clearHistory();});
+// Consola de ensayo local. No usa el transporte físico, ni siquiera para STOP.
+let localOwner=null,localReleases=[],localVehicle=null;
+const localDirections={ArrowUp:"Arriba",ArrowDown:"Abajo",ArrowLeft:"Izquierda",ArrowRight:"Derecha"};
+function localReady(){return Boolean(token)&&$("buyer-control-dialog").open&&localVehicle!==null&&String(localVehicle)===$("vehicle").value&&vehicles.some(v=>v.id===localVehicle)&&!document.hidden;}
+function localNeutral(){for(const finish of localReleases)finish();localOwner=null;$("buyer-control-status").textContent="NEUTRAL · sin órdenes físicas";}
+function closeLocalControl(){localNeutral();localVehicle=null;if($("buyer-control-dialog").open)$("buyer-control-dialog").close();}
+function wireLocalPad(id){
+ const pad=$(id);let pointer=null,key=null;
+ function draw(k){pad.dataset.dir=k||"";$(id+"-state").textContent=localDirections[k]||"NEUTRAL";$("buyer-control-status").textContent=k?"Ensayo local · "+(id==="buyer-direction"?"Dirección":"Brazo")+" · "+localDirections[k]:"NEUTRAL · sin órdenes físicas";}
+ function finish(){const old=pointer;pointer=null;key=null;if(localOwner===id)localOwner=null;pad.dataset.dir="";$(id+"-state").textContent="NEUTRAL";if(old!==null&&pad.hasPointerCapture(old))pad.releasePointerCapture(old);if(!localOwner)$("buyer-control-status").textContent="NEUTRAL · sin órdenes físicas";}
+ function claim(){if(!localReady()||localOwner!==null)return false;localOwner=id;return true;}
+ function locate(e){if(!localReady()){finish();return;}const b=pad.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2;draw(Math.hypot(x,y)<b.width*.15?"":Math.abs(x)>Math.abs(y)?(x>0?"ArrowRight":"ArrowLeft"):(y>0?"ArrowDown":"ArrowUp"));}
+ pad.addEventListener("pointerdown",e=>{if(e.button!==0||!claim())return;e.preventDefault();pad.focus();pointer=e.pointerId;try{pad.setPointerCapture(pointer);}catch{finish();return;}locate(e);});
+ pad.addEventListener("pointermove",e=>{if(pointer===e.pointerId)locate(e);});
+ for(const type of ["pointerup","pointercancel","lostpointercapture"])pad.addEventListener(type,e=>{if(pointer===e.pointerId)finish();});
+ pad.addEventListener("keydown",e=>{if(!Object.hasOwn(localDirections,e.key))return;e.preventDefault();if(!e.repeat&&claim()){key=e.key;draw(key);}});
+ pad.addEventListener("keyup",e=>{if(e.key===key)finish();});
+ pad.addEventListener("blur",finish);
+ return finish;
+}
+localReleases=["buyer-direction","buyer-arm"].map(wireLocalPad);
+$("buyer-control-open").addEventListener("click",()=>{
+ const row=vehicles.find(v=>String(v.id)===$("vehicle").value);
+ if(!token||!row)return;closeLocalControl();localVehicle=row.id;$("buyer-control-name").textContent=row.name;$("buyer-control-dialog").showModal();localNeutral();
+});
+$("buyer-control-stop").addEventListener("click",localNeutral);
+$("buyer-control-demos").addEventListener("click",()=>{if(!localReady())return;closeLocalControl();$("buyer-demos").click();});
+$("buyer-control-close").addEventListener("click",closeLocalControl);
+$("buyer-control-dialog").addEventListener("cancel",e=>{e.preventDefault();closeLocalControl();});
+$("buyer-control-dialog").addEventListener("close",()=>{localNeutral();localVehicle=null;});
+window.addEventListener("blur",localNeutral);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)localNeutral();});
 async function load(){
  if(!token)return;
  const previous=$("vehicle").value,ctx=begin();clearList();$("refresh").disabled=true;status("Consultando vehículos asignados…");
