@@ -2,6 +2,7 @@
 (()=>{
 const API="https://vehiculo-iot.duckdns.org/v43",$=id=>document.getElementById(id);
 let token=null,vehicles=[],generation=0,controller=null;
+let monitorTimer=null,monitorBusy=false,monitorSerial=0,monitorController=null;
 const BUYER_DEMOS_RELEASED=true;
 let demos=[],demoSteps=[],demoIndex=0,demoSerial=0,demoController=null;
 function clearDemos(){
@@ -14,7 +15,7 @@ const label=(v,fallback="—")=>typeof v==="string"&&v.trim()?v.slice(0,120):fal
 function status(s,error=false){$("status").textContent=s;$("status").dataset.error=String(error);}
 function begin(){if(controller)controller.abort();controller=new AbortController();return{id:++generation,signal:controller.signal};}
 function current(ctx){return ctx.id===generation;}
-function clearVehicle(){ clearDemos();$("buyer-demos").hidden=true; $("vehicle-panel").hidden=true;$("identifier").textContent="—";$("vehicle-id").textContent="—";$("assignment").textContent="—";$("connection").textContent="—";}
+function clearVehicle(){ stopMonitor();clearMonitor();clearDemos();$("buyer-demos").hidden=true; $("vehicle-panel").hidden=true;$("identifier").textContent="—";$("vehicle-id").textContent="—";$("assignment").textContent="—";$("connection").textContent="—";}
 function clearList(){vehicles=[];$("vehicle").replaceChildren();clearVehicle();}
 function reset(message="Sesión cerrada.",error=false){generation++;if(controller)controller.abort();controller=null;token=null;clearList();$("password").value="";$("login-panel").hidden=false;$("buyer-panel").hidden=true;$("enter").disabled=false;$("refresh").disabled=false;status(message,error);}
 class HttpError extends Error{constructor(code){super("HTTP "+code);this.code=code;}}
@@ -23,7 +24,7 @@ async function request(path,ctx,credentials){
  const idMatch=path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/estado$/);
  const demoMatch=BUYER_DEMOS_RELEASED?path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/demos(?:\/([1-9][0-9]*)\/movimientos)?$/):null;
  const demoAllowed=demoMatch&&vehicles.some(v=>String(v.id)===demoMatch[1])&&$("vehicle").value===demoMatch[1]&&(!demoMatch[2]||demos.some(d=>String(d.id_demo)===demoMatch[2]&&String(d.id_vehiculo)===demoMatch[1]));
- if(login!==Boolean(credentials)||(!login&&(!token||!(path==="/usuario/mis-vehiculos"||idMatch&&vehicles.some(v=>String(v.id)===idMatch[1])||demoAllowed))))throw new Error("Solicitud no permitida");
+ if(login!==Boolean(credentials)||(!login&&(!token||!(path==="/usuario/mis-vehiculos"||idMatch&&$("vehicle").value===idMatch[1]&&vehicles.some(v=>String(v.id)===idMatch[1])||demoAllowed))))throw new Error("Solicitud no permitida");
  const headers={Accept:"application/json"};if(login)headers["Content-Type"]="application/json";else headers.Authorization="Bearer "+token;
  const res=await fetch(API+path,{method:login?"POST":"GET",headers,body:login?JSON.stringify(credentials):undefined,signal:ctx.signal,credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"});
  if(!res.ok)throw new HttpError(res.status);return await res.json();
@@ -33,19 +34,57 @@ function choose(){
  $("vehicle-panel").hidden=false;$("buyer-demos").hidden=false;$("buyer-demos").disabled=!BUYER_DEMOS_RELEASED;$("identifier").textContent=row.name;$("vehicle-id").textContent=String(row.id);$("assignment").textContent=row.date;$("connection").textContent="Sin consultar";return row;
 }
 async function readState(ctx){
- clearDemos();
+ stopMonitor();clearMonitor();clearDemos();
  const row=choose();if(!row)return;
  $("connection").textContent="Consultando…";
  try{
   const data=await request("/usuario/vehiculos/"+row.id+"/estado",ctx);
   if(!current(ctx)||$("vehicle").value!==String(row.id))return;
-  if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("Respuesta no reconocida");
-  if(data.id_vehiculo!=null&&(!validId(data.id_vehiculo)||Number(data.id_vehiculo)!==row.id))throw new Error("Vehículo no coincide");
-  const connected=data.conectado;
-  $("connection").textContent=connected===true||connected===1?"En línea según API":connected===false||connected===0?"Fuera de línea según API":"No informado por API";
+  paintMonitor(data,row.id);
   status("Vehículos asignados: "+vehicles.length+". Consulta completada.");
- }catch(e){if(!current(ctx))return;if(e.code===401||e.code===403){reset("Acceso no autorizado o sesión vencida. Inicia sesión nuevamente.",true);return;}$("connection").textContent=e.code===404?"Sin estado registrado":"No disponible";status("No se pudo confirmar el estado del vehículo.",true);}
+ }catch(e){if(!current(ctx))return;if(e.code===401||e.code===403){reset("Acceso no autorizado o sesión vencida. Inicia sesión nuevamente.",true);return;}clearMonitor();$("connection").textContent=e.code===404?"Sin estado registrado":"No disponible";status("No se pudo confirmar el estado del vehículo.",true);}
 }
+function clearMonitor(){
+ $("current-command").textContent="—";$("current-code").textContent="—";$("last-update").textContent="—";$("monitor-checked").textContent="Sin consulta vigente";
+}
+function paintMonitor(data,id){
+ if(!data||typeof data!=="object"||Array.isArray(data)||!validId(data.id_vehiculo)||Number(data.id_vehiculo)!==id)throw new Error("Estado de otro vehículo o formato no reconocido");
+ const connected=data.conectado;
+ $("connection").textContent=connected===true||connected===1?"En línea según API":connected===false||connected===0?"Fuera de línea según API":"No informado por API";
+ $("current-command").textContent=label(data.comando,"No informado");
+ $("current-code").textContent=label(data.codigo,"No informado");
+ $("last-update").textContent=label(data.fecha_actualizacion,"No informada");
+ $("monitor-checked").textContent="Respuesta recibida: "+new Date().toLocaleTimeString("es-MX");
+}
+function stopMonitor(){
+ monitorSerial++;if(monitorTimer!==null)window.clearInterval(monitorTimer);monitorTimer=null;
+ if(monitorController)monitorController.abort();monitorController=null;monitorBusy=false;
+ $("auto-monitor").checked=false;
+}
+async function monitorTick(){
+ if(!token||document.hidden||monitorBusy||!$("auto-monitor").checked)return;
+ const id=Number($("vehicle").value);
+ if(!vehicles.some(v=>v.id===id)){stopMonitor();clearMonitor();return;}
+ const gen=generation,serial=++monitorSerial;
+ monitorController=new AbortController();const ctrl=monitorController;
+ monitorBusy=true;
+ const live=()=>token&&gen===generation&&serial===monitorSerial&&String(id)===$("vehicle").value&&$("auto-monitor").checked;
+ try{
+  const data=await request("/usuario/vehiculos/"+id+"/estado",{signal:ctrl.signal});
+  if(!live())return;paintMonitor(data,id);
+ }catch(e){
+  if(!live())return;
+  if([401,403].includes(e.code)){reset("Acceso no autorizado o sesión vencida.",true);return;}
+  clearMonitor();$("connection").textContent="Estado no confirmado";stopMonitor();status("Monitoreo detenido: no se pudo confirmar el estado. Actualiza manualmente.",true);
+ }finally{if(serial===monitorSerial){monitorBusy=false;monitorController=null;}}
+}
+$("auto-monitor").addEventListener("change",()=>{
+ if(!$("auto-monitor").checked){stopMonitor();return;}
+ if(!token||document.hidden||$("refresh").disabled||!vehicles.some(v=>String(v.id)===$("vehicle").value)){stopMonitor();return;}
+ if(monitorTimer!==null)return;
+ monitorTimer=window.setInterval(monitorTick,10000);void monitorTick();
+});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopMonitor();});
 async function load(){
  if(!token)return;
  const previous=$("vehicle").value,ctx=begin();clearList();$("refresh").disabled=true;status("Consultando vehículos asignados…");
