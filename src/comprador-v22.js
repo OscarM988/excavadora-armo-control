@@ -22,7 +22,7 @@ function reset(message="Sesión cerrada.",error=false){generation++;if(controlle
 class HttpError extends Error{constructor(code){super("HTTP "+code);this.code=code;}}
 async function request(path,ctx,credentials){
  const login=path==="/usuario/auth/login";
- const idMatch=path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/(?:estado|comandos-permitidos)$/);
+ const idMatch=path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/(?:estado|comandos-permitidos|control-continuo\/estado)$/);
  const historyMatch=BUYER_HISTORY_RELEASED?path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/historial$/):null;
  const historyAllowed=historyMatch&&$("vehicle").value===historyMatch[1]&&vehicles.some(v=>String(v.id)===historyMatch[1]);
  const demoMatch=BUYER_DEMOS_RELEASED?path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/demos(?:\/([1-9][0-9]*)\/movimientos)?$/):null;
@@ -149,10 +149,43 @@ $("history-close").addEventListener("click",clearHistory);
 $("history-dialog").addEventListener("cancel",e=>{e.preventDefault();clearHistory();});
 // Consola de ensayo local. No usa el transporte físico, ni siquiera para STOP.
 let localOwner=null,localReleases=[],localVehicle=null;
+let v20Serial=0,v20Controller=null,v20Timeout=null;
 const localDirections={ArrowUp:"Arriba",ArrowDown:"Abajo",ArrowLeft:"Izquierda",ArrowRight:"Derecha"};
 function localReady(){return Boolean(token)&&$("buyer-control-dialog").open&&localVehicle!==null&&String(localVehicle)===$("vehicle").value&&vehicles.some(v=>v.id===localVehicle)&&!document.hidden;}
 function localNeutral(){for(const finish of localReleases)finish();localOwner=null;$("buyer-control-status").textContent="NEUTRAL · sin órdenes físicas";}
-function closeLocalControl(){localNeutral();localVehicle=null;if($("buyer-control-dialog").open)$("buyer-control-dialog").close();}
+function closeLocalControl(){clearV20();localNeutral();localVehicle=null;if($("buyer-control-dialog").open)$("buyer-control-dialog").close();}
+function clearV20(){
+ v20Serial++;
+ if(v20Controller)v20Controller.abort();v20Controller=null;
+ if(v20Timeout!==null)window.clearTimeout(v20Timeout);v20Timeout=null;
+ $("buyer-v20-status").textContent="Disponibilidad física sin consultar.";
+}
+function describeV20(data,id){
+ if(!data||data.version!=="V20"||Number(data.id_vehiculo)!==id||data.confirmacion_fisica!==false||!["habilitado","vigilancia_activa","sesion_autorizada","bloqueado","disponible"].every(k=>typeof data[k]==="boolean"))throw new Error("Respuesta V20 no reconocida");
+ if(id!==1)return "Vehículo fuera del piloto físico V20. Ensayo local únicamente.";
+ const blockers=[];
+ if(!data.habilitado)blockers.push("control continuo deshabilitado");
+ if(!data.vigilancia_activa)blockers.push("vigilancia no activa");
+ if(!data.sesion_autorizada)blockers.push("sin sesión supervisada autorizada");
+ if(data.bloqueado)blockers.push("bloqueo de emergencia");
+ if(blockers.length)return "Control físico no disponible: "+blockers.join("; ")+".";
+ return data.disponible===true&&data.estado_control?.estado==="INACTIVO"?"API reporta disponibilidad V20. Este portal sigue en ensayo local; no confirma seguridad física.":"Control físico no disponible según API.";
+}
+async function queryV20(){
+ clearV20();if(!localReady())return;
+ const id=localVehicle,gen=generation,serial=v20Serial,ctrl=new AbortController();
+ v20Controller=ctrl;v20Timeout=window.setTimeout(()=>ctrl.abort(),8000);
+ const live=()=>serial===v20Serial&&gen===generation&&localVehicle===id&&localReady();
+ $("buyer-v20-status").textContent="Consultando disponibilidad física V20…";
+ try{
+  const data=await request("/usuario/vehiculos/"+id+"/control-continuo/estado",{signal:ctrl.signal});
+  if(live())$("buyer-v20-status").textContent=describeV20(data,id);
+ }catch(e){
+  if(!live())return;
+  if([401,403].includes(e.code)){reset("Acceso no autorizado o sesión vencida.",true);return;}
+  $("buyer-v20-status").textContent="Disponibilidad física no confirmada. Ensayo local únicamente.";
+ }finally{if(serial===v20Serial){v20Controller=null;if(v20Timeout!==null)window.clearTimeout(v20Timeout);v20Timeout=null;}}
+}
 function wireLocalPad(id){
  const pad=$(id);let pointer=null,key=null;
  function draw(k){pad.dataset.dir=k||"";$(id+"-state").textContent=localDirections[k]||"NEUTRAL";$("buyer-control-status").textContent=k?"Ensayo local · "+(id==="buyer-direction"?"Dirección":"Brazo")+" · "+localDirections[k]:"NEUTRAL · sin órdenes físicas";}
@@ -170,15 +203,15 @@ function wireLocalPad(id){
 localReleases=["buyer-direction","buyer-arm"].map(wireLocalPad);
 $("buyer-control-open").addEventListener("click",()=>{
  const row=vehicles.find(v=>String(v.id)===$("vehicle").value);
- if(!token||!row)return;closeLocalControl();localVehicle=row.id;$("buyer-control-name").textContent=row.name;$("buyer-control-dialog").showModal();localNeutral();
+ if(!token||!row)return;closeLocalControl();localVehicle=row.id;$("buyer-control-name").textContent=row.name;$("buyer-control-dialog").showModal();localNeutral();void queryV20();
 });
 $("buyer-control-stop").addEventListener("click",localNeutral);
 $("buyer-control-demos").addEventListener("click",()=>{if(!localReady())return;closeLocalControl();$("buyer-demos").click();});
 $("buyer-control-close").addEventListener("click",closeLocalControl);
 $("buyer-control-dialog").addEventListener("cancel",e=>{e.preventDefault();closeLocalControl();});
-$("buyer-control-dialog").addEventListener("close",()=>{localNeutral();localVehicle=null;});
+$("buyer-control-dialog").addEventListener("close",()=>{if(!$("buyer-control-dialog").open){clearV20();localNeutral();localVehicle=null;}});
 window.addEventListener("blur",localNeutral);
-document.addEventListener("visibilitychange",()=>{if(document.hidden)localNeutral();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){clearV20();localNeutral();}});
 async function load(){
  if(!token)return;
  const previous=$("vehicle").value,ctx=begin();clearList();$("refresh").disabled=true;status("Consultando vehículos asignados…");
