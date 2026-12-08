@@ -4,7 +4,7 @@ const API="https://vehiculo-iot.duckdns.org/v43",$=id=>document.getElementById(i
 let token=null,vehicles=[],generation=0,controller=null;
 let monitorTimer=null,monitorBusy=false,monitorSerial=0,monitorController=null,monitorDeadline=null;
 const BUYER_DEMOS_RELEASED=true;
-const BUYER_HISTORY_RELEASED=false;
+const BUYER_HISTORY_RELEASED=true;
 let demos=[],demoSteps=[],demoIndex=0,demoSerial=0,demoController=null;
 function clearDemos(){
  demoSerial++;if(demoController)demoController.abort();demoController=null;demos=[];demoSteps=[];demoIndex=0;
