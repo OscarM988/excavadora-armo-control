@@ -38,7 +38,7 @@
   function isAccessPilot(row){return clientEligible(row)&&activeValue(row.activo)!==null;}
   function canChangeClientAccess(row){return CLIENT_ACCESS_RELEASED&&Boolean(token)&&view==="2"&&!accessSaving&&isAccessPilot(row)&&Boolean(records[2]&&!records[2].error&&records[2].rows.includes(row)&&records[3]&&!records[3].error&&records[3].rows.every(a=>validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado))&&!records[3].rows.some(a=>Number(a.id_cliente)===Number(row.id_usuario)));}
   // V26: gates independientes; no activar antes de validar las guardias del servidor.
-  const UNIT_RELEASED=false, ASSIGNMENT_RELEASED=false;
+  const UNIT_RELEASED=true, ASSIGNMENT_RELEASED=true;
   let commercialDraft=null,commercialSaving=false,commercialSerial=0,eligibleVehicles=[];
   const rowsOK=i=>Boolean(records[i]&&!records[i].error&&Array.isArray(records[i].rows));
   const validAssignments=()=>rowsOK(3)&&records[3].rows.every(a=>validId(a.id_vehiculo)&&validId(a.id_cliente)&&["vigente","finalizada"].includes(a.estado));
@@ -49,8 +49,8 @@
   const freeUnits=()=>baseCommercial()?records[1].rows.filter(u=>u.estado_comercial==="disponible"&&!hasHistory(u.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(u.id_modelo))):[];
   const activeClients=()=>rowsOK(2)?records[2].rows.filter(c=>validId(c.id_usuario)&&Number(c.id_usuario)!==6&&c.rol==="usuario"&&activeValue(c.activo)===true):[];
   function canChangeUnit(row){return UNIT_RELEASED&&view==="1"&&baseCommercial()&&records[1].rows.includes(row)&&["inactivo","disponible"].includes(row.estado_comercial)&&!hasHistory(row.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(row.id_modelo));}
-  const DEMO_DRAFT_RELEASED=false;
-  const B1_SEQUENCE_RELEASED=false;
+  const DEMO_DRAFT_RELEASED=true;
+  const B1_SEQUENCE_RELEASED=true;
   let demoDraft=null,demoDraftSaving=false;
   const draftUnits=()=>baseCommercial()?records[1].rows.filter(u=>u.estado_comercial==="inactivo"&&!hasHistory(u.id_vehiculo)&&activeModels().some(m=>Number(m.id_modelo)===Number(u.id_modelo))):[];
   const canDraft=()=>DEMO_DRAFT_RELEASED&&view==="4"&&Boolean(token)&&!demoDraftSaving&&rowsOK(4)&&draftUnits().length>0;

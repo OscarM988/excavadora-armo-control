@@ -7,8 +7,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://vehiculo-iot.duckdns.org; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ARMO · Administración</title>
 <link rel="icon" href="./assets/armo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/admin-v21.css?v=b1-consulta">
-<script src="./src/admin-v21.js?v=b1-consulta" defer></script>
+<link rel="stylesheet" href="./assets/admin-v21.css?v=b1-elegibles">
+<script src="./src/admin-v21.js?v=b1-elegibles" defer></script>
 </head>
 <body>
 <header><div class="shell mast"><div class="brand"><img src="./assets/armo.svg" alt="" width="40" height="40"> ARMO</div><h1>Administración</h1></div></header>
@@ -44,7 +44,7 @@
 </select></label><p class="sidebar-note">Administración · API 4.3</p>
 </aside>
 <div class="admin-content">
-<div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span id="view-mode">Solo consulta</span><button id="new-model" type="button" hidden>Nuevo modelo</button><button id="check-eligible" type="button" disabled hidden>Consultar elegibilidad</button><button id="new-unit" type="button" disabled hidden title="Pendiente de pruebas reales con unidad elegible">Nueva unidad</button><button id="new-assignment" type="button" disabled hidden title="Pendiente de pruebas reales con unidad elegible">Nueva asignación</button><button id="new-demo-draft" type="button" disabled hidden title="Pendiente de pruebas reales con unidad elegible">Nuevo borrador</button><button id="new-client" type="button" hidden>Nuevo cliente</button></div>
+<div class="section-title"><h2 id="view-title" tabindex="-1">Dashboard</h2><span id="view-mode">Solo consulta</span><button id="new-model" type="button" hidden>Nuevo modelo</button><button id="check-eligible" type="button" disabled hidden>Consultar elegibilidad</button><button id="new-unit" type="button" disabled hidden title="Requiere datos elegibles y validación del servidor">Nueva unidad</button><button id="new-assignment" type="button" disabled hidden title="Requiere datos elegibles y validación del servidor">Nueva asignación</button><button id="new-demo-draft" type="button" disabled hidden title="Requiere datos elegibles y validación del servidor">Nuevo borrador</button><button id="new-client" type="button" hidden>Nuevo cliente</button></div>
 <section id="overview">
 <p class="overview-note">Selecciona una categoría para revisar los registros devueltos por la API.</p>
 <div class="summary" id="summary"></div>
@@ -126,6 +126,6 @@
 <div id="demo-pager" class="pager" hidden><button id="demo-prev" type="button" class="secondary" aria-label="Registro anterior">‹</button><span id="demo-page" aria-live="polite"></span><button id="demo-next" type="button" class="secondary" aria-label="Registro siguiente">›</button></div>
 </dialog>
 <dialog id="sequence-dialog" aria-labelledby="sequence-title"><div class="dialog-head"><h2 id="sequence-title">Editor de borrador inactivo</h2><button type="button" class="secondary" id="sequence-close">Cerrar</button></div><form id="sequence-form"><p id="sequence-message" role="status"></p><label for="sequence-command">Comando autorizado</label><select id="sequence-command"></select><label for="sequence-duration">Duración (ms)</label><input id="sequence-duration" type="number" min="100" max="500" value="100" required><label for="sequence-pause">Pausa (ms)</label><input id="sequence-pause" type="number" min="0" max="1000" value="0" required><button type="button" id="sequence-add" disabled>Agregar paso</button><ol id="sequence-steps"></ol><label><input id="sequence-confirm" type="checkbox"> Confirmo reemplazar la secuencia del borrador, sin activarlo.</label><button id="sequence-save" type="submit" disabled>Guardar secuencia</button></form></dialog>
-<footer class="shell">EXCAVADORA-ARMO · B1 · Administración (parcial)</footer>
+<footer class="shell">EXCAVADORA-ARMO · B1 · Administración comercial</footer>
 </body>
 </html>
