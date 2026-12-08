@@ -14,3 +14,7 @@ form{display:grid;gap:8px;grid-template-columns:1fr 1fr;align-items:end}form lab
 #buyer-demo-dialog::backdrop{background:#18332f88}
 #buyer-demo-dialog select{width:100%}
 #buyer-demo-dialog .session{display:flex;flex-wrap:wrap;gap:6px}
+
+#auto-monitor{width:auto;min-height:0;vertical-align:middle;margin-inline-end:4px}#capability-dialog{width:min(500px,calc(100% - 24px));max-height:calc(100dvh - 16px);overflow:auto;border:1px solid #83988f;border-radius:12px;padding:12px;background:#fff;color:#18302d}#capability-dialog::backdrop{background:#18332f88}#capability-list li{overflow-wrap:anywhere;margin-block:5px}#capability-open,#buyer-demos{margin-top:5px}
+
+#history-dialog{width:min(500px,calc(100% - 24px));max-height:calc(100dvh - 16px);overflow:auto;border:1px solid #83988f;border-radius:12px;padding:12px;background:#fff;color:#18302d}#history-dialog::backdrop{background:#18332f88}#history-list li{overflow-wrap:anywhere;margin-block:5px}
