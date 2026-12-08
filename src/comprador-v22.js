@@ -173,6 +173,7 @@ $("buyer-control-open").addEventListener("click",()=>{
  if(!token||!row)return;closeLocalControl();localVehicle=row.id;$("buyer-control-name").textContent=row.name;$("buyer-control-dialog").showModal();localNeutral();
 });
 $("buyer-control-stop").addEventListener("click",localNeutral);
+$("buyer-control-demos").addEventListener("click",()=>{if(!localReady())return;closeLocalControl();$("buyer-demos").click();});
 $("buyer-control-close").addEventListener("click",closeLocalControl);
 $("buyer-control-dialog").addEventListener("cancel",e=>{e.preventDefault();closeLocalControl();});
 $("buyer-control-dialog").addEventListener("close",()=>{localNeutral();localVehicle=null;});
