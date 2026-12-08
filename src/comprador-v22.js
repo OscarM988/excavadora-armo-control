@@ -4,6 +4,7 @@ const API="https://vehiculo-iot.duckdns.org/v43",$=id=>document.getElementById(i
 let token=null,vehicles=[],generation=0,controller=null;
 let monitorTimer=null,monitorBusy=false,monitorSerial=0,monitorController=null,monitorDeadline=null;
 const BUYER_DEMOS_RELEASED=true;
+const BUYER_HISTORY_RELEASED=false;
 let demos=[],demoSteps=[],demoIndex=0,demoSerial=0,demoController=null;
 function clearDemos(){
  demoSerial++;if(demoController)demoController.abort();demoController=null;demos=[];demoSteps=[];demoIndex=0;
@@ -15,26 +16,28 @@ const label=(v,fallback="—")=>typeof v==="string"&&v.trim()?v.slice(0,120):fal
 function status(s,error=false){$("status").textContent=s;$("status").dataset.error=String(error);}
 function begin(){if(controller)controller.abort();controller=new AbortController();return{id:++generation,signal:controller.signal};}
 function current(ctx){return ctx.id===generation;}
-function clearVehicle(){ stopMonitor();clearMonitor();clearCapabilities();clearDemos();$("buyer-demos").hidden=true; $("vehicle-panel").hidden=true;$("identifier").textContent="—";$("vehicle-id").textContent="—";$("assignment").textContent="—";$("connection").textContent="—";}
+function clearVehicle(){ stopMonitor();clearMonitor();clearHistory();clearCapabilities();clearDemos();$("buyer-demos").hidden=true; $("vehicle-panel").hidden=true;$("identifier").textContent="—";$("vehicle-id").textContent="—";$("assignment").textContent="—";$("connection").textContent="—";}
 function clearList(){vehicles=[];$("vehicle").replaceChildren();clearVehicle();}
 function reset(message="Sesión cerrada.",error=false){generation++;if(controller)controller.abort();controller=null;token=null;clearList();$("password").value="";$("login-panel").hidden=false;$("buyer-panel").hidden=true;$("enter").disabled=false;$("refresh").disabled=false;status(message,error);}
 class HttpError extends Error{constructor(code){super("HTTP "+code);this.code=code;}}
 async function request(path,ctx,credentials){
  const login=path==="/usuario/auth/login";
  const idMatch=path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/(?:estado|comandos-permitidos)$/);
+ const historyMatch=BUYER_HISTORY_RELEASED?path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/historial$/):null;
+ const historyAllowed=historyMatch&&$("vehicle").value===historyMatch[1]&&vehicles.some(v=>String(v.id)===historyMatch[1]);
  const demoMatch=BUYER_DEMOS_RELEASED?path.match(/^\/usuario\/vehiculos\/([1-9][0-9]*)\/demos(?:\/([1-9][0-9]*)\/movimientos)?$/):null;
  const demoAllowed=demoMatch&&vehicles.some(v=>String(v.id)===demoMatch[1])&&$("vehicle").value===demoMatch[1]&&(!demoMatch[2]||demos.some(d=>String(d.id_demo)===demoMatch[2]&&String(d.id_vehiculo)===demoMatch[1]));
- if(login!==Boolean(credentials)||(!login&&(!token||!(path==="/usuario/mis-vehiculos"||idMatch&&$("vehicle").value===idMatch[1]&&vehicles.some(v=>String(v.id)===idMatch[1])||demoAllowed))))throw new Error("Solicitud no permitida");
+ if(login!==Boolean(credentials)||(!login&&(!token||!(path==="/usuario/mis-vehiculos"||idMatch&&$("vehicle").value===idMatch[1]&&vehicles.some(v=>String(v.id)===idMatch[1])||demoAllowed||historyAllowed))))throw new Error("Solicitud no permitida");
  const headers={Accept:"application/json"};if(login)headers["Content-Type"]="application/json";else headers.Authorization="Bearer "+token;
  const res=await fetch(API+path,{method:login?"POST":"GET",headers,body:login?JSON.stringify(credentials):undefined,signal:ctx.signal,credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"});
  if(!res.ok)throw new HttpError(res.status);return await res.json();
 }
 function choose(){
  const selected=$("vehicle").value;const row=vehicles.find(v=>String(v.id)===selected);if(!row){clearVehicle();return null;}
- $("vehicle-panel").hidden=false;$("buyer-demos").hidden=false;$("buyer-demos").disabled=!BUYER_DEMOS_RELEASED;$("identifier").textContent=row.name;$("vehicle-id").textContent=String(row.id);$("assignment").textContent=row.date;$("connection").textContent="Sin consultar";return row;
+ $("history-open").disabled=!BUYER_HISTORY_RELEASED;$("vehicle-panel").hidden=false;$("buyer-demos").hidden=false;$("buyer-demos").disabled=!BUYER_DEMOS_RELEASED;$("identifier").textContent=row.name;$("vehicle-id").textContent=String(row.id);$("assignment").textContent=row.date;$("connection").textContent="Sin consultar";return row;
 }
 async function readState(ctx){
- stopMonitor();clearMonitor();clearCapabilities();clearDemos();
+ stopMonitor();clearMonitor();clearHistory();clearCapabilities();clearDemos();
  const row=choose();if(!row)return;
  $("connection").textContent="Consultando…";
  try{
@@ -113,6 +116,37 @@ async function openCapabilities(){
 $("capability-open").addEventListener("click",openCapabilities);
 $("capability-close").addEventListener("click",clearCapabilities);
 $("capability-dialog").addEventListener("cancel",e=>{e.preventDefault();clearCapabilities();});
+let historySerial=0,historyController=null;
+function clearHistory(){
+ historySerial++;if(historyController)historyController.abort();historyController=null;
+ $("history-list").replaceChildren();$("history-message").textContent="";
+ if($("history-dialog").open)$("history-dialog").close();
+}
+function validHistory(data,id){
+ return data&&data.id_vehiculo===id&&data.alcance==="actividad_vehiculo_primera_asignacion"&&data.atribucion_personal===false&&data.solo_lectura===true&&Array.isArray(data.movimientos)&&data.movimientos.length<=10&&new Set(data.movimientos.map(m=>Number(m?.id_historial))).size===data.movimientos.length&&data.movimientos.every(m=>validId(m?.id_historial)&&validId(m.id_comando)&&typeof m.fecha_hora==="string"&&m.fecha_hora.trim()&&(m.comando===null||typeof m.comando==="string")&&(m.codigo===null||typeof m.codigo==="string"));
+}
+async function openHistory(){
+ const id=Number($("vehicle").value);
+ if(!BUYER_HISTORY_RELEASED||!token||!vehicles.some(v=>v.id===id))return;
+ clearHistory();$("history-dialog").showModal();$("history-message").textContent="Consultando actividad autorizada…";
+ const serial=historySerial,gen=generation,ctrl=new AbortController();historyController=ctrl;
+ const live=()=>token&&gen===generation&&serial===historySerial&&String(id)===$("vehicle").value&&$("history-dialog").open;
+ try{
+  const d=await request("/usuario/vehiculos/"+id+"/historial",{signal:ctrl.signal});
+  if(!live())return;
+  if(!validHistory(d,id))throw new Error("Respuesta no reconocida");
+  for(const m of d.movimientos){const li=document.createElement("li");li.textContent=label(m.comando,"Comando registrado")+" · "+label(m.codigo)+" · "+label(m.fecha_hora);$("history-list").append(li);}
+  $("history-message").textContent=d.movimientos.length?d.movimientos.length+" eventos recientes de la primera asignación. No identifican al operador.":"No hay actividad registrada dentro del periodo autorizado.";
+ }catch(e){
+  if(!live())return;
+  if(e.code===401){reset("Sesión vencida. Inicia sesión nuevamente.",true);return;}
+  $("history-list").replaceChildren();
+  $("history-message").textContent=e.code===403||e.code===503?"Historial no disponible para esta asignación.":"No se pudo confirmar el historial. No se mostrarán datos.";
+ }finally{if(serial===historySerial)historyController=null;}
+}
+$("history-open").addEventListener("click",openHistory);
+$("history-close").addEventListener("click",clearHistory);
+$("history-dialog").addEventListener("cancel",e=>{e.preventDefault();clearHistory();});
 async function load(){
  if(!token)return;
  const previous=$("vehicle").value,ctx=begin();clearList();$("refresh").disabled=true;status("Consultando vehículos asignados…");
