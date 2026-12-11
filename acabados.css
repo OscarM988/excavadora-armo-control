@@ -56,3 +56,312 @@
         padding: 1px;
     }
 }
+
+
+/* ==========================================
+   EXCAVADORA ARMO - FUTURE LIGHT V1
+   Rediseño exclusivamente visual
+   ========================================== */
+
+:root {
+    --fondo: #f1f5f9;
+    --panel: #ffffff;
+    --panel-claro: #f8fafc;
+    --borde: #dbe4ed;
+    --texto: #0f172a;
+    --texto-secundario: #475569;
+    --amarillo: #0369a1;
+    --amarillo-oscuro: #075985;
+    --azul: #0284c7;
+    --verde: #15803d;
+    --rojo: #dc2626;
+    --sombra-cloud: 0 6px 24px rgba(15,23,42,.06);
+}
+
+/* FONDO GENERAL */
+
+body {
+    background:
+        radial-gradient(
+            ellipse at top left,
+            #e0f2fe,
+            transparent 60%
+        ),
+        linear-gradient(145deg, #f8fafc, #e8eef5);
+
+    color: var(--texto);
+    font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+/* ENCABEZADO */
+
+#pantallaControl .encabezado {
+    background: #ffffff;
+    border: 1px solid var(--borde);
+    box-shadow: var(--sombra-cloud);
+}
+
+#pantallaControl .encabezado h1 {
+    color: #0f172a;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+#pantallaControl .encabezado p {
+    color: #64748b;
+}
+
+#pantallaControl .btn-salir {
+    background: #f1f5f9;
+    border-color: #dbe4ed;
+    color: #334155;
+}
+
+/* INDICADORES AWS - WSS - RDS */
+
+#pantallaControl .indicadores {
+    background: #ffffff;
+    border: 1px solid var(--borde);
+    box-shadow: var(--sombra-cloud);
+}
+
+#pantallaControl .indicador {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+#pantallaControl .indicador span {
+    color: #475569;
+}
+
+#pantallaControl .indicador strong {
+    color: #334155;
+}
+
+/* Mejorar contraste de estados dinámicos */
+
+#pantallaControl .indicador strong[style*="rgb(34, 197, 94)"] {
+    color: #15803d !important;
+}
+
+#pantallaControl .indicador strong[style*="rgb(250, 204, 21)"] {
+    color: #92400e !important;
+}
+
+#pantallaControl .indicador strong[style*="rgb(248, 113, 113)"] {
+    color: #b91c1c !important;
+}
+
+#pantallaControl .indicador strong[style*="rgb(203, 213, 225)"] {
+    color: #475569 !important;
+}
+
+/* NAVEGACION PRINCIPAL */
+
+body #navegacion-principal-43 {
+    background: #f8fafc;
+    border-bottom: 1px solid #dbe4ed;
+    gap: 8px;
+    padding: 8px;
+}
+
+body #navegacion-principal-43 button,
+body #navegacion-principal-43 a,
+#pantallaControl .navegacion-armo button,
+#pantallaControl .pestana-administracion {
+    background: #ffffff;
+    border: 1px solid #dbe4ed;
+    color: #334155 !important;
+    box-shadow: 0 3px 10px rgba(15,23,42,.04);
+}
+
+body #navegacion-principal-43 .activo,
+#pantallaControl .navegacion-armo button.activo {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+    color: #075985 !important;
+}
+
+#pantallaControl .navegacion-armo button:hover:not(.activo) {
+    background: #f1f5f9;
+}
+
+/* PANELES */
+
+#pantallaControl .panel,
+#pantallaControl .panel[data-vista] {
+    background: #ffffff;
+    border: 1px solid #dbe4ed;
+    box-shadow: var(--sombra-cloud);
+}
+
+#pantallaControl .panel h2 {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+#pantallaControl .bloque-joystick h3,
+#pantallaControl .bloque-extras-centro h3 {
+    color: #334155;
+    letter-spacing: .6px;
+}
+
+/* JOYSTICKS FUTURISTAS */
+
+#pantallaControl .joystick-base {
+    background: radial-gradient(
+        circle at 40% 25%,
+        #ffffff 0%,
+        #f1f5f9 48%,
+        #dce5ee 100%
+    );
+
+    border: 2px solid #b9cbdc;
+
+    box-shadow:
+        inset 0 3px 16px rgba(148,163,184,.20),
+        0 6px 20px rgba(15,23,42,.10);
+}
+
+#pantallaControl .joystick-base::before {
+    border: 1px dashed #38bdf8;
+}
+
+#pantallaControl .joystick-base::after {
+    border: 1px solid #cbd5e1;
+}
+
+#pantallaControl .joystick-flecha {
+    color: #475569;
+}
+
+#pantallaControl .joystick-perilla {
+    background: radial-gradient(
+        circle at 35% 25%,
+        #ffffff 0%,
+        #f8fafc 60%,
+        #dbe4ed 100%
+    );
+
+    border: 2px solid #cbd5e1;
+
+    box-shadow:
+        0 6px 12px rgba(15,23,42,.20),
+        inset 0 2px 4px #ffffff;
+}
+
+#pantallaControl .joystick-base:active {
+    border-color: #0284c7;
+
+    box-shadow:
+        inset 0 3px 16px rgba(148,163,184,.20),
+        0 0 14px rgba(14,165,233,.25);
+}
+
+#pantallaControl .joystick-estado {
+    color: #0369a1;
+}
+
+/* BOTONES DE FUNCIONES */
+
+#pantallaControl .extras-mini-grid .btn-extra-mini,
+#pantallaControl .cuadricula-controles button,
+#pantallaControl .btn-movimiento {
+    background: linear-gradient(
+        145deg,
+        #ffffff,
+        #eef3f8
+    );
+
+    border: 1px solid #dbe4ed;
+    color: #0369a1;
+
+    box-shadow:
+        0 4px 12px rgba(15,23,42,.06);
+}
+
+#pantallaControl .btn-funcion {
+    color: #0369a1 !important;
+}
+
+#pantallaControl .extras-mini-grid .btn-extra-mini span,
+#pantallaControl .btn-movimiento span {
+    color: #334155;
+}
+
+#pantallaControl .extras-mini-grid .btn-extra-mini:hover:not(:disabled),
+#pantallaControl .cuadricula-controles button:hover:not(:disabled) {
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+}
+
+/* STOP */
+
+#pantallaControl .btn-detener,
+#pantallaControl .btn-detener.btn-detener-central {
+    background: linear-gradient(
+        145deg,
+        #dc2626,
+        #b91c1c
+    );
+
+    color: #ffffff;
+    border: 1px solid #b91c1c;
+
+    box-shadow:
+        0 4px 14px rgba(220,38,38,.18);
+}
+
+#pantallaControl .btn-detener span {
+    color: #ffffff;
+}
+
+#pantallaControl .btn-detener:hover:not(:disabled) {
+    background: #b91c1c;
+}
+
+#pantallaControl .btn-detener:disabled {
+    opacity: .52;
+}
+
+/* DEMOSTRACIONES */
+
+#pantallaControl #btnEjecutarDemo {
+    background: #dcfce7;
+    color: #166534;
+    border-color: #86efac;
+}
+
+#pantallaControl #btnCancelarDemo {
+    background: #fee2e2;
+    color: #991b1b;
+    border-color: #fca5a5;
+}
+
+/* MONITOR Y AVISOS */
+
+#pantallaControl #monitor {
+    background: #f8fafc;
+    color: #166534;
+    border: 1px solid #dbe4ed;
+}
+
+#pantallaControl .control-aviso,
+#pantallaControl .nota {
+    color: #475569;
+}
+
+#pantallaControl .aviso-seguro {
+    background: #fffbeb;
+    color: #92400e;
+    border-color: #fde68a;
+}
+
+#pantallaControl:not(.oculto) > footer.pie {
+    color: #64748b;
+    border-color: #dbe4ed;
+}
+
+#pantallaControl footer.pie strong {
+    color: #334155;
+}
