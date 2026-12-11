@@ -49,14 +49,22 @@ wss://vehiculo-iot.duckdns.org/ws/vehiculo/1
 
 ```text
 excavadora-armo-control/
-├── index.html, administracion.html, comprador.html, editor-demos.html, invitado.html
+├── index.html
+├── styles.css
+├── acabados.css
+├── app.js
+├── manifest.json
+├── service-worker.js
 ├── assets/
 │   ├── favicon.svg
-│   ├── icons/ (icon-192.png, icon-512.png)
-│   └── js/ (app.js y módulos JavaScript)
-├── css/ (hojas de estilo CSS)
-├── manifest.json
-├── service-worker.js (raíz para mantener alcance PWA)
+│   └── icons/
+│       ├── icon-192.png
+│       └── icon-512.png
+├── js/
+│   ├── api-client.js
+│   ├── control-service.js
+│   └── rds-status.js
+├── .nojekyll
 └── README.md
 ```
 
