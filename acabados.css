@@ -365,3 +365,153 @@ body #navegacion-principal-43 .activo,
 #pantallaControl footer.pie strong {
     color: #334155;
 }
+
+/* =====================================================
+   ARMO FUTURE LIGHT V2 - capa visual de index.html
+   Sin modificaciones de eventos, comandos ni conexion.
+   ===================================================== */
+body:has(> #pantallaControl) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100vh;
+    height: 100dvh;
+    background: radial-gradient(ellipse at 12% 0%, #e0f2fe 0%, transparent 50%), #f0f4f8;
+}
+body:has(> #pantallaControl) > #navegacion-principal-43 {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(100%, 1180px);
+    margin: 0 auto;
+    padding: 6px clamp(6px, 1.5vw, 16px);
+    gap: 5px;
+    background: transparent;
+    border: 0;
+}
+body:has(> #pantallaControl) > #navegacion-principal-43 :is(button, a) {
+    min-width: 0;
+    min-height: 38px;
+    padding: 6px 3px;
+    font-family: inherit;
+    font-size: clamp(10px, 1.5vw, 13px);
+    border-radius: 9px;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+body > #pantallaControl:not(.oculto) {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    max-width: 1180px;
+    padding: 6px clamp(6px, 1.5vw, 16px);
+    gap: 6px;
+}
+body:has(> #pantallaControl) > .pantalla-login:not(.oculto) {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    background: transparent;
+}
+#pantallaControl .encabezado {
+    padding: clamp(6px, 1.3dvh, 12px) clamp(10px, 2vw, 20px);
+    border-radius: 14px;
+}
+#pantallaControl .encabezado h1 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: clamp(14px, 2.5dvh, 23px);
+    letter-spacing: .06em;
+}
+#pantallaControl .armo-marca {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: clamp(25px, 4.5dvh, 38px);
+    aspect-ratio: 1;
+    background: #0f2940;
+    color: #fff;
+    border-radius: 9px;
+    font-weight: 800;
+    font-size: clamp(16px, 2.8dvh, 23px);
+    letter-spacing: 0;
+}
+#pantallaControl .indicadores { padding: 4px; gap: 5px; border-radius: 13px; }
+#pantallaControl .indicador { padding: 5px 4px; border-radius: 9px; }
+#pantallaControl .indicador span { font-size: clamp(10px, 1.4dvh, 12px); }
+#pantallaControl .aviso-seguro { padding: 4px 6px; }
+#pantallaControl #btnArmarAPI { min-height: 32px !important; }
+#pantallaControl #btnArmarAPI:focus-visible { outline: 2px solid #92400e; }
+#pantallaControl .navegacion-armo { gap: 5px; }
+#pantallaControl .navegacion-armo button {
+    min-height: clamp(34px, 5dvh, 44px);
+    border-radius: 9px;
+    box-shadow: none;
+}
+#pantallaControl .panel[data-vista] { border-radius: 15px; padding: clamp(8px, 1.8dvh, 18px); }
+#pantallaControl .panel[data-vista] h2 { font-size: clamp(14px, 2.4dvh, 21px); }
+#pantallaControl .bloque-joystick h3,
+#pantallaControl .bloque-extras-centro h3 {
+    font-size: clamp(11px, 1.5vw, 16px);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+}
+#pantallaControl .joystick-base {
+    background: radial-gradient(circle at 36% 28%, #fff, #f4f8fb 55%, #e0e8f0 100%);
+    border-color: #b9cbdc;
+    box-shadow: inset 0 4px 16px #c8d6e34d, 0 8px 20px #18385412;
+}
+#pantallaControl .joystick-base::before {
+    inset: 12%;
+    border: 2px dashed #0ea5e9;
+    opacity: .65;
+}
+#pantallaControl .joystick-base::after { inset: 30%; border: 1px solid #cbd5e1; }
+#pantallaControl .joystick-perilla {
+    background: radial-gradient(circle at 35% 25%, #fff, #f9fbfd 58%, #dfe8ef 100%);
+    box-shadow: 0 7px 14px #18385424, inset 0 2px 4px #fff;
+}
+#pantallaControl .joystick-flecha { color: #334155; }
+#pantallaControl .extras-mini-grid .btn-extra-mini {
+    background: linear-gradient(145deg, #fff, #f2f6fa);
+    border-color: #d9e3ed;
+    border-radius: 12px;
+}
+#pantallaControl .armo-icono {
+    display: block;
+    flex: 0 0 auto;
+    width: clamp(17px, 3dvh, 25px);
+    height: clamp(17px, 3dvh, 25px);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+}
+#pantallaControl .extras-mini-grid .armo-icono { color: #0369a1; }
+#pantallaControl .btn-detener .armo-icono { color: #fff; }
+#pantallaControl .btn-detener.btn-detener-central { border-radius: 12px; }
+#pantallaControl #selectDemo {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border-color: #b9cbdc !important;
+}
+/* En pantallas bajas, conservar acceso a los controles, sin ocultarlos. */
+@media (max-height: 520px) {
+    body:has(> #pantallaControl) > #navegacion-principal-43 { padding: 3px 6px; }
+    body:has(> #pantallaControl) > #navegacion-principal-43 :is(button,a) { min-height: 30px; }
+    body > #pantallaControl:not(.oculto) { gap: 3px; padding: 3px 6px; }
+    #pantallaControl .encabezado { padding: 4px 8px; }
+    #pantallaControl .indicadores { padding: 3px; }
+    #pantallaControl .indicador { padding: 3px 2px; }
+    #pantallaControl .navegacion-armo button { min-height: 30px; }
+    #pantallaControl .panel[data-vista] { padding: 6px; }
+}
+/* Si la altura no permite mostrar todo, priorizar el acceso sobre el recorte. */
+@media (max-height: 460px) {
+    body > #pantallaControl:not(.oculto) { overflow-y: auto; }
+    #pantallaControl .panel[data-vista].vista-activa { flex: 1 0 auto; min-height: 170px; overflow-y: auto; }
+}
