@@ -1,0 +1,20 @@
+import {CONFIG,CODES,MOVEMENTS} from './config.js';
+import {sendMovement} from './api-client.js';
+export class CommandController{
+ constructor({view,log,paint,token,catalog,online,clock=()=>performance.now()}){Object.assign(this,{view,log,paint,token,catalog,online,clock});this.mode='local';this.armed=false;this.proposal=null;this.active=null;this.busy=false;this.seq=0;this.lastExpected=null;this.stopUncertain=false;}
+ arm(mode){if(this.busy||this.active||this.stopUncertain||!['local','bench'].includes(mode))return false;if(mode==='bench'&&(!CONFIG.benchEnabled||!this.token()||!this.online()||this.catalog().size!==13))return false;this.mode=mode;this.armed=true;this.invalidate();this.paint();return true;}
+ invalidate(){clearTimeout(this.expiry);this.proposal=null;this.paint();}
+ offer(p){this.invalidate();if(!p.valido)return;this.proposal={p,expires:this.clock()+CONFIG.proposalMs};this.expiry=setTimeout(()=>this.invalidate(),CONFIG.proposalMs);this.paint();}
+ async confirm(){const item=this.proposal;this.invalidate();if(!item||this.clock()>=item.expires||!this.armed||this.active||this.busy)return;const p=item.p;if(p.codigo===13){await this.stop('STOP confirmado');return;}const cat=this.catalog();if(cat.size!==13||!cat.has(p.codigo)){this.log('Catálogo','Orden no validada contra catálogo real');return;}
+ const ticket=++this.seq;this.active={ticket,code:p.codigo,mode:this.mode};this.log('Confirmación',`${p.codigo} · ${CODES[p.codigo]}`);this.paint();
+ if(this.mode==='local'){this.view(p.codigo);this.log('Simulación','Sin REST ni movimiento físico');if(MOVEMENTS.has(p.codigo))this.timer=setTimeout(()=>void this.stop('Duración simulada cumplida'),p.duracion_ms);else{this.active=null;this.paint();}return;}
+ if(!CONFIG.benchEnabled||!this.online()||!this.token()){await this.disarm('Banco no disponible');return;}
+ const expected={code:p.codigo,id:cat.get(p.codigo).id,at:Date.now()};this.lastExpected=expected;this.busy=true;this.paint();const t=this.clock();
+ // Deadline is a browser simulation limit, not a firmware watchdog. Never use with hardware connected.
+ if(MOVEMENTS.has(p.codigo))this.timer=setTimeout(()=>void this.stop('Límite de banco'),p.duracion_ms);
+ try{const r=await sendMovement(expected.id,this.token());this.log('HTTP',`Aceptación ${Math.round(this.clock()-t)} ms · persistido=${String(r?.persistido)}`);if(ticket!==this.seq){this.stopUncertain=true;this.armed=false;this.log('Advertencia','Movimiento HTTP completado después de solicitar STOP; orden relativa no verificable. Banco bloqueado.');}else if(!MOVEMENTS.has(p.codigo))this.active=null;}
+ catch(e){this.stopUncertain=true;this.log('HTTP',e.message);await this.disarm('Fallo REST; estado físico no confirmado');}finally{this.busy=false;this.paint();}}
+ async stop(reason='DETENER directo'){const wasBench=this.mode==='bench'&&(this.armed||this.active?.mode==='bench');++this.seq;clearTimeout(this.timer);this.invalidate();this.active=null;this.view(13);this.log('STOP',reason);if(wasBench){this.armed=false;this.stopUncertain=true;this.paint();if(this.stopInFlight)return;this.stopInFlight=true;try{const id=this.catalog().get(13)?.id;if(!id||!this.token())throw Error('No hay sesión o STOP válido');this.lastExpected={code:13,id,at:Date.now()};await sendMovement(id,this.token());this.log('HTTP','STOP aceptado; no confirma parada física');this.stopUncertain=false;}catch(e){this.log('STOP incierto',e.message);}finally{this.stopInFlight=false;}}this.paint();}
+ async disarm(reason){await this.stop(reason);this.armed=false;this.paint();}
+ event(data){if(data?.tipo!=='movimiento_individual')return;const m=data.movimiento||{},x=this.lastExpected,t=Date.parse(data.fecha_hora||'');const match=x&&m.origen==='VOZ_BANCO'&&Number(m.codigo)===x.code&&Number(m.id_comando)===x.id&&Number.isFinite(t)&&t>=x.at-1000&&Math.abs(Date.now()-t)<15000;this.log('WSS',`${m.comando??'Desconocido'} · ${match?'coincidencia probable (sin ID de correlación)':'evento recibido; no confirma ejecución'}`);if(match)this.lastExpected=null;}
+}

@@ -1,0 +1,16 @@
+import {CONFIG} from './config.js';
+export class AudioManager{
+ constructor({onState,onWave,onBlob,onError}){Object.assign(this,{onState,onWave,onBlob,onError});this.generation=0;this.stream=null;this.recorder=null;this.state='idle';}
+ cleanup(){clearTimeout(this.timer);cancelAnimationFrame(this.raf);this.stream?.getTracks().forEach(t=>t.stop());this.stream=null;this.context?.close().catch(()=>{});this.context=null;this.recorder=null;this.onWave(null,0);}
+ cancel(){++this.generation;if(this.recorder&&this.recorder.state!=='inactive')try{this.recorder.stop();}catch{}this.cleanup();this.state='idle';this.onState('idle');}
+ async start(){if(this.state!=='idle')return;const g=++this.generation;this.state='permission';this.onState(this.state);try{if(!isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Grabación HTTPS no compatible');const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});if(g!==this.generation||document.hidden){stream.getTracks().forEach(t=>t.stop());if(g===this.generation)this.cancel();return;}this.stream=stream;
+ const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4','audio/webm'].find(m=>MediaRecorder.isTypeSupported(m));if(!mime)throw Error('Ningún formato compatible');const rec=this.recorder=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000});const chunks=[];let bytes=0;
+ rec.ondataavailable=e=>{if(g!==this.generation)return;bytes+=e.data.size;if(bytes>CONFIG.maxBytes){this.cancel();this.onError('Audio superior a 2 MiB');return;}if(e.data.size)chunks.push(e.data);};
+ rec.onerror=()=>{if(g===this.generation){this.cancel();this.onError('Error del grabador');}};
+ rec.onstop=()=>{if(g!==this.generation)return;const blob=new Blob(chunks,{type:rec.mimeType||mime});this.cleanup();this.state='idle';this.onState('idle');if(blob.size&&blob.size<=CONFIG.maxBytes)this.onBlob(blob);else this.onError('Audio vacío o demasiado grande');};
+ for(const t of stream.getTracks())t.onended=()=>{if(g===this.generation&&this.state==='recording'){this.cancel();this.onError('Micrófono desconectado');}};
+ const AC=window.AudioContext||window.webkitAudioContext;const start=performance.now();if(AC){try{this.context=new AC();const analyser=this.context.createAnalyser();analyser.fftSize=256;this.context.createMediaStreamSource(stream).connect(analyser);void this.context.resume().catch(()=>{});const data=new Uint8Array(analyser.fftSize);const loop=()=>{if(g!==this.generation||this.state!=='recording')return;analyser.getByteTimeDomainData(data);this.onWave(data,performance.now()-start);this.raf=requestAnimationFrame(loop);};this.raf=requestAnimationFrame(loop);}catch{}}
+ rec.start(100);this.state='recording';this.onState(this.state);this.timer=setTimeout(()=>this.finish(),CONFIG.maxAudioMs-150);
+ }catch(e){if(g===this.generation){this.cancel();this.onError(e.name==='NotAllowedError'?'Permiso de micrófono denegado':e.message||'No se pudo grabar');}}}
+ finish(){if(this.state!=='recording')return;this.state='finishing';this.onState(this.state);clearTimeout(this.timer);try{this.recorder.stop();}catch{this.cancel();this.onError('No se pudo finalizar');}}
+}

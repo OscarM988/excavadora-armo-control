@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateProposal} from '../src/ai-client.js';
+import {validateCatalog} from '../src/api-client.js';
+import {CONFIG,MOVEMENTS} from '../src/config.js';
+import {CommandController} from '../src/command-controller.js';
+const rows=Array.from({length:13},(_,i)=>({id_vehiculo:1,activo:1,codigo:i+1,id_comando:100+i,nombre:i===12?'DETENER':`comando_${i+1}`}));
+test('catálogo completo: código != id de base de datos',()=>{const m=validateCatalog(rows);assert.equal(m.get(13).id,112);assert.throws(()=>validateCatalog(rows.slice(0,12)));assert.throws(()=>validateCatalog([...rows,rows[0]]));});
+test('propuestas de 13 comandos, estrictas',()=>{for(let codigo=1;codigo<=13;codigo++)assert.equal(validateProposal({valido:true,transcripcion:'orden',codigo,duracion_ms:MOVEMENTS.has(codigo)?1000:0}).codigo,codigo);for(const codigo of [99,'1',true])assert.throws(()=>validateProposal({valido:true,transcripcion:'orden',codigo,duracion_ms:1000}));assert.throws(()=>validateProposal({valido:true,transcripcion:'orden',codigo:1,duracion_ms:2000}));});
+test('banco deshabilitado por defecto, confirmar exige armado',async()=>{const calls=[];const c=new CommandController({view:n=>calls.push(n),log:()=>{},paint:()=>{},token:()=> 'test',catalog:()=>validateCatalog(rows),online:()=>true});assert.equal(CONFIG.benchEnabled,false);assert.equal(c.arm('bench'),false);c.offer({valido:true,codigo:1,duracion_ms:1000});await c.confirm();assert.deepEqual(calls,[]);assert.equal(c.arm('local'),true);c.offer({valido:true,codigo:1,duracion_ms:1000});await c.confirm();assert.deepEqual(calls,[1]);await c.stop();assert.deepEqual(calls,[1,13]);assert.equal(c.active,null);});
+test('propuesta cancelada no se reproduce',async()=>{const calls=[];const c=new CommandController({view:n=>calls.push(n),log:()=>{},paint:()=>{},token:()=> 'test',catalog:()=>validateCatalog(rows),online:()=>true});c.arm('local');c.offer({valido:true,codigo:2,duracion_ms:1000});c.invalidate();await c.confirm();assert.deepEqual(calls,[]);});
