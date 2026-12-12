@@ -102,6 +102,9 @@ let operacionDemo = false;
 let armado = false;
 let extraEnCurso = false;
 let controlJoystick = null;
+let gemeloPanel = null;
+const gemeloActivo = () => Boolean(gemeloPanel?.activo);
+const gemeloListo = () => Boolean(gemeloPanel?.activo && gemeloPanel?.listo && sesionActiva() && !armado);
 
 let botonArmar = null;
 let franjaSegura = null;
@@ -494,9 +497,20 @@ function pintarControles() {
             ? "Control REST activo · SIN ESP8266"
             : "Modo seguro · Sin órdenes REST";
     }
+    if (gemeloActivo()) {
+        extras.forEach(b => { b.disabled = !gemeloListo(); });
+        UI.btnDetener.disabled = false;
+        UI.btnDemo.disabled = true;
+        UI.btnCancelar.disabled = true;
+        if (botonArmar) { botonArmar.disabled = true; botonArmar.textContent = "REST bloqueado"; }
+        if (leyenda) leyenda.textContent = "GEMELO VIRTUAL · Sin órdenes REST";
+        if (controlAviso) controlAviso.textContent = "Simulación local · Sin movimiento físico";
+        if (UI.seguridad) UI.seguridad.textContent = "Simulación local; REST bloqueado.";
+    }
 }
 
 function desarmar(motivo = "") {
+    gemeloPanel?.stop();
     const estabaArmado = armado;
 
     armado = false;
@@ -517,6 +531,7 @@ function desarmar(motivo = "") {
    ========================================== */
 
 async function alternarControl() {
+    if (gemeloActivo()) return;
     if (armado) {
         armado = false;
 
@@ -677,6 +692,15 @@ function instalarControlJoystick(id, tipo, idSalida) {
 
         ultima = dir;
 
+        if (gemeloActivo()) {
+            if (!gemeloListo() || controlJoystick !== tipo) return;
+            if (dir === "neutral") {
+                if (huboMovimiento) { paradaSolicitada = true; gemeloPanel.stop(); }
+            } else { huboMovimiento = true; gemeloPanel.move(tipo, dir); }
+            if (salida) salida.textContent = `${dir === "neutral" ? "NEUTRAL" : MAPA_DIRECCIONES[tipo][dir]} · VIRTUAL`;
+            return;
+        }
+
         if (
             !armado ||
             extraEnCurso ||
@@ -727,6 +751,13 @@ function instalarControlJoystick(id, tipo, idSalida) {
         teclaActiva = null;
         ultima = "neutral";
 
+        if (gemeloActivo()) {
+            if (controlJoystick === tipo) { controlJoystick = null; gemeloPanel.stop(); }
+            huboMovimiento = false; paradaSolicitada = false;
+            if (salida) salida.textContent = "NEUTRAL · VIRTUAL";
+            return;
+        }
+
         if (controlJoystick === tipo) {
             controlJoystick = null;
 
@@ -757,7 +788,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
 
     zona.addEventListener("pointerdown", ev => {
         if (
-            !armado ||
+            (gemeloActivo() ? !gemeloListo() : !armado) ||
             extraEnCurso ||
             (
                 controlJoystick &&
@@ -801,6 +832,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
     }
 
     zona.addEventListener("keydown", ev => {
+        if (gemeloActivo() && (ev.repeat || (teclaActiva !== null && teclaActiva !== ev.key))) return;
         const mapa = {
             ArrowUp: "arriba",
             ArrowDown: "abajo",
@@ -810,7 +842,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
 
         if (
             !mapa[ev.key] ||
-            !armado ||
+            (gemeloActivo() ? !gemeloListo() : !armado) ||
             extraEnCurso ||
             (
                 controlJoystick &&
@@ -858,6 +890,10 @@ function instalarExtras() {
         boton.addEventListener(
             "click",
             async () => {
+                if (gemeloActivo()) {
+                    if (gemeloListo()) { controlJoystick = null; gemeloPanel.extra(i); }
+                    return;
+                }
                 if (
                     !armado ||
                     demoActiva ||
@@ -907,7 +943,7 @@ function instalarExtras() {
 
     UI.btnDetener?.addEventListener(
         "click",
-        () => void detenerAhora()
+        () => { if (gemeloActivo()) { controlJoystick = null; gemeloPanel.stop(); } else void detenerAhora(); }
     );
 
     UI.btnDemo?.addEventListener(
@@ -1922,6 +1958,12 @@ async function cerrarSesion(mensaje = "") {
 
 function inicializar() {
     configurarNavegacion();
+    if (typeof window.ArmoPanelGemelo === 'function') {
+        gemeloPanel = new window.ArmoPanelGemelo({
+            canOpen: () => sesionActiva() && !armado && !demoActiva && !operacionDemo && !extraEnCurso && !controlJoystick && !coordinador?.enviando && !coordinador?.detencionEnCurso,
+            onChange: () => { controlJoystick = null; pintarControles(); }
+        });
+    }
 
     construirSelectorDemo();
 

@@ -1,0 +1,15 @@
+#pantallaControl .armo-gemelo-bar{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-bottom:5px;flex-wrap:wrap}
+#armo-gemelo-toggle{border:1px solid #9ecfe5;border-radius:8px;background:#e0f2fe;color:#075985;font:inherit;font-size:12px;font-weight:700;padding:5px 10px;min-height:30px}
+#pantallaControl .armo-gemelo-status{font-size:11px;color:#166534}
+#pantallaControl .armo-gemelo-box[hidden]{display:none!important}
+#pantallaControl .armo-gemelo-box{flex:1 1 0;min-height:100px;max-height:36dvh;overflow:hidden;border:1px solid #d4dee7;border-radius:10px;background:#e3e9f0}
+#pantallaControl .armo-gemelo-box iframe{display:block;width:100%;height:100%;border:0}
+#pantallaControl .armo-gemelo-abierto .zona-controles-principales{flex:0 0 auto;gap:6px;margin-top:5px}
+#pantallaControl .armo-gemelo-abierto .joystick-base{width:min(100%,19dvh,165px)}
+#pantallaControl .armo-gemelo-abierto .extras-mini-grid .btn-extra-mini{height:clamp(34px,5dvh,48px);min-height:0;padding:2px}
+#pantallaControl .armo-gemelo-abierto .btn-detener.btn-detener-central{height:40px;min-height:35px}
+#pantallaControl .armo-gemelo-abierto :is(.bloque-joystick,.bloque-extras-centro){gap:3px}
+#pantallaControl .armo-gemelo-abierto h3{margin:0}
+@media(max-height:620px){#pantallaControl .armo-gemelo-abierto .joystick-base{width:min(100%,17dvh,125px)}#pantallaControl .armo-gemelo-box{min-height:75px}#pantallaControl .armo-gemelo-abierto .control-aviso{display:none}}
+/* For exceptionally short viewports preserve control access over clipping. */
+@media(max-height:470px){#pantallaControl .panel.armo-gemelo-abierto{overflow-y:auto}}
