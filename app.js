@@ -106,6 +106,34 @@ let gemeloPanel = null;
 const gemeloActivo = () => Boolean(gemeloPanel?.activo);
 const gemeloListo = () => Boolean(gemeloPanel?.activo && gemeloPanel?.listo && sesionActiva() && !armado && !coordinador?.detencionEnCurso && !coordinador?.enviando && !demoActiva && !operacionDemo);
 const gemeloVirtual = () => gemeloActivo() && !armado;
+// La entrada virtual no depende de la cola REST. La activación REAL sí.
+const entradaVirtualLista = () => Boolean(gemeloVirtual() && gemeloPanel.listo && sesionActiva() && !demoActiva && !operacionDemo);
+let paradaJoystickReal = null;
+function solicitarParadaJoystick(){
+    if(!gemeloActivo() || !armado) return coordinador.detener({forzar:true});
+    if(paradaJoystickReal && coordinador.detencionEnCurso) return coordinador.detencionEnCurso;
+    const registro={resultado:null,visto:false};
+    paradaJoystickReal=registro;
+    const promesa=coordinador.detener({forzar:true});
+    void promesa.then(ok=>{registro.resultado=ok===true;},()=>{registro.resultado=false;});
+    return promesa;
+}
+function estadoParadaJoystick(){
+    if(!paradaJoystickReal) return coordinador?.detencionEnCurso?'espera':'listo';
+    if(paradaJoystickReal.resultado===false)return 'fallo';
+    return paradaJoystickReal.resultado===true && paradaJoystickReal.visto && !coordinador?.detencionEnCurso && !coordinador?.enviando ? 'listo':'espera';
+}
+function esperarParadaJoystick({vigente,estado,ejecutar,avisar,reloj=()=>performance.now(),programar=(fn,ms)=>setTimeout(fn,ms),limite=700}) {
+    const hasta=reloj()+limite;
+    function revisar(){
+        if(!vigente()) return;
+        const e=estado();
+        if(e==='fallo'||reloj()>=hasta){avisar();return;}
+        if(e==='listo'){ejecutar();return;}
+        programar(revisar,20);
+    }
+    revisar();
+}
 let espejoEsperado = null, espejoDesde = 0, espejoUltimo = 0;
 function limpiarEspejo(){ espejoEsperado = null; gemeloPanel?.stop(); }
 function reflejarWSS(datos){
@@ -113,7 +141,7 @@ function reflejarWSS(datos){
     const m = datos.movimiento || {}, code = Number(m.codigo);
     const t = Date.parse(datos.fecha_hora || '');
     if (!Number.isFinite(t) || t < espejoDesde || t <= espejoUltimo || Math.abs(Date.now()-t)>10000) return;
-    if (code === 13 || m.comando === 'DETENER') { espejoUltimo=t; limpiarEspejo(); return; }
+    if (code === 13 || m.comando === 'DETENER') { espejoUltimo=t; if(paradaJoystickReal) paradaJoystickReal.visto=true; limpiarEspejo(); return; }
     if (!espejoEsperado || String(m.comando) !== espejoEsperado || ![1,2,3,4,5,6,7,9,10,11,12].includes(code)) return;
     if ([1,2,3,4,9,10,11,12].includes(code) && !controlJoystick) return;
     espejoUltimo=t;
@@ -531,6 +559,7 @@ function pintarControles() {
 }
 
 function desarmar(motivo = "") {
+    paradaJoystickReal = null;
     limpiarEspejo();
     const estabaArmado = armado;
 
@@ -588,6 +617,7 @@ async function alternarControl() {
         if (!gemeloListo() || typeof gemeloPanel.setMode !== "function" || controlJoystick || ws?.readyState !== WebSocket.OPEN) return;
         if (!window.confirm("REAL + GEMELO: solo habilitar con parada autónoma del ESP8266 verificada, zona despejada y corte de alimentación accesible. ¿Confirmas estas condiciones?")) return;
         limpiarEspejo();
+        paradaJoystickReal = null;
         espejoDesde = Date.now(); espejoUltimo = 0;
     }
     try {
@@ -692,6 +722,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
     let ultima = "neutral";
     let huboMovimiento = false;
     let paradaSolicitada = false;
+    let turnoGesto = 0;
 
     function direccionEn(x, y) {
         const rect = zona.getBoundingClientRect();
@@ -724,9 +755,10 @@ function instalarControlJoystick(id, tipo, idSalida) {
         }
 
         ultima = dir;
+        const turno = ++turnoGesto;
 
         if (gemeloVirtual()) {
-            if (!gemeloListo() || controlJoystick !== tipo) return;
+            if (!entradaVirtualLista() || controlJoystick !== tipo) return;
             if (dir === "neutral") {
                 if (huboMovimiento) { paradaSolicitada = true; gemeloPanel.stop(); }
             } else { huboMovimiento = true; gemeloPanel.move(tipo, dir); }
@@ -755,28 +787,42 @@ function instalarControlJoystick(id, tipo, idSalida) {
                         "NEUTRAL · DETENER solicitado";
                 }
 
-                void coordinador.detener({
-                    forzar: true
-                });
+                void solicitarParadaJoystick();
             }
 
             return;
         }
 
-        huboMovimiento = true;
-
-        if (salida) {
-            salida.textContent =
-                `${MAPA_DIRECCIONES[tipo][dir]} · Solicitado`;
+        const enviar = () => {
+            if (gemeloActivo()) {
+                if (estadoParadaJoystick() === 'listo') paradaJoystickReal = null;
+                gemeloPanel.stop(); espejoEsperado = MAPA_DIRECCIONES[tipo][dir];
+            }
+            if (coordinador.mover(tipo, dir)) {
+                huboMovimiento = true;
+                if (salida) salida.textContent = `${MAPA_DIRECCIONES[tipo][dir]} · Solicitado`;
+            } else {
+                espejoEsperado = null;
+                if (salida) salida.textContent = "Orden no aceptada · suelta y vuelve a pulsar";
+            }
+        };
+        if (gemeloActivo() && estadoParadaJoystick() !== 'listo') {
+            const actual = coordinador;
+            const vigente = () => turnoGesto === turno && ultima === dir && !paradaSolicitada &&
+                (puntero !== null || teclaActiva !== null) && controlJoystick === tipo &&
+                armado && gemeloActivo() && gemeloPanel.listo && sesionActiva() && !document.hidden &&
+                !demoActiva && !operacionDemo && !extraEnCurso && coordinador === actual &&
+                actual.habilitado && ws?.readyState === WebSocket.OPEN;
+            if (salida) salida.textContent = "Esperando DETENER · mantén pulsado";
+            esperarParadaJoystick({vigente,estado:estadoParadaJoystick,ejecutar:enviar,
+                avisar:()=>{if(salida)salida.textContent="DETENER pendiente · suelta y vuelve a pulsar";}});
+            return;
         }
-
-        if (gemeloActivo()) {
-            gemeloPanel.stop(); espejoEsperado = MAPA_DIRECCIONES[tipo][dir];
-        }
-        if (!coordinador.mover(tipo, dir)) espejoEsperado = null;
+        enviar();
     }
 
     function soltar() {
+        ++turnoGesto;
         if (
             puntero === null &&
             teclaActiva === null
@@ -808,9 +854,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
             ) {
                 paradaSolicitada = true;
 
-                void coordinador.detener({
-                    forzar: true
-                });
+                void solicitarParadaJoystick();
             }
 
             if (salida) {
@@ -826,7 +870,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
 
     zona.addEventListener("pointerdown", ev => {
         if (
-            (gemeloVirtual() ? !gemeloListo() : !armado) ||
+            (gemeloVirtual() ? !entradaVirtualLista() : !armado) ||
             extraEnCurso ||
             (
                 controlJoystick &&
@@ -838,6 +882,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
             return;
         }
 
+        ++turnoGesto;
         controlJoystick = tipo;
         puntero = ev.pointerId;
 
@@ -866,11 +911,11 @@ function instalarControlJoystick(id, tipo, idSalida) {
         "pointercancel",
         "lostpointercapture"
     ]) {
-        zona.addEventListener(evento, soltar);
+        zona.addEventListener(evento, ev => { if (puntero === ev.pointerId) soltar(); });
     }
 
     zona.addEventListener("keydown", ev => {
-        if (gemeloActivo() && (ev.repeat || (teclaActiva !== null && teclaActiva !== ev.key))) return;
+        if (gemeloActivo() && (ev.repeat || puntero !== null || (teclaActiva !== null && teclaActiva !== ev.key))) return;
         const mapa = {
             ArrowUp: "arriba",
             ArrowDown: "abajo",
@@ -880,7 +925,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
 
         if (
             !mapa[ev.key] ||
-            (gemeloVirtual() ? !gemeloListo() : !armado) ||
+            (gemeloVirtual() ? !entradaVirtualLista() : !armado) ||
             extraEnCurso ||
             (
                 controlJoystick &&
