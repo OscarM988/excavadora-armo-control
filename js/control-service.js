@@ -72,6 +72,7 @@ export class CoordinadorControl {
 
         this.secuencia = 0;
         this.detencionEnCurso = null;
+        this.bancoVoz = false;
     }
 
     cargarCatalogo(lista) {
@@ -99,6 +100,7 @@ export class CoordinadorControl {
     }
 
     habilitar() {
+        if (this.bancoVoz) throw new Error("Banco de voz exclusivo activo.");
         if (
             !this.catalogoListo ||
             this.demoActiva ||
@@ -140,6 +142,40 @@ export class CoordinadorControl {
         this.ultimoSolicitado = null;
 
         this.secuencia++;
+    }
+
+    puedeBancoVoz() {
+        return Boolean(this.habilitado && this.catalogoListo && this.obtenerToken() && !this.bancoVoz && !this.demoActiva && !this.enviando && !this.pendiente && !this.detencionEnCurso && !this.ultimoSolicitado);
+    }
+
+    iniciarBancoVoz() {
+        if (!this.puedeBancoVoz()) return false;
+        this.bloquear();
+        this.bancoVoz = true;
+        return true;
+    }
+
+    finalizarBancoVoz() {
+        this.bloquear();
+        this.bancoVoz = false;
+    }
+
+    async enviarBancoVoz(id, jwt) {
+        const comando = [...this.comandos.values()].find(c => c.id_comando === id);
+        const code = comando?.codigo;
+        if (!this.bancoVoz || !this.catalogoListo || !jwt || jwt !== this.obtenerToken() || ![1,2,3,4,5,6,7,9,10,11,12,13].includes(code)) throw Error('Banco de voz no autorizado o código fuera del banco');
+        if (code === 13) {
+            if (this.detencionEnCurso) throw Error('STOP ya en curso');
+            const p = enviarMovimiento(id,jwt,undefined,'VOZ_CONTROL_BANCO');
+            // El coordinador conserva su promesa booleana para consumidores manuales.
+            const estado = p.then(()=>true,()=>false);
+            this.detencionEnCurso = estado;
+            try { return await p; } finally { if(this.detencionEnCurso===estado)this.detencionEnCurso=null; }
+        }
+        if (this.enviando || this.detencionEnCurso) throw Error('Orden anterior pendiente');
+        this.enviando = true;
+        try { return await enviarMovimiento(id,jwt,undefined,'VOZ_CONTROL_BANCO'); }
+        finally { this.enviando = false; }
     }
 
     mover(joystick, direccion) {
@@ -261,6 +297,7 @@ export class CoordinadorControl {
     }
 
     detener({ forzar = false } = {}) {
+        if (this.bancoVoz) return this.detencionEnCurso || Promise.resolve(false);
         // Compartir la solicitud si ya se está deteniendo.
 
         if (this.detencionEnCurso) {

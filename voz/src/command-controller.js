@@ -5,15 +5,17 @@ import {validateProposal} from './ai-client.js';
 // Banco de comunicaciones: nunca utilizar con hardware conectado.
 // La aceptación HTTP y el evento WSS no son confirmación física.
 export class CommandController {
- constructor({view,log,paint,token,catalog,online,clock=()=>performance.now(),send=sendMovement}) {
-  Object.assign(this,{view,log,paint,token,catalog,online,clock,send});
+ constructor({view,log,paint,token,catalog,online,clock=()=>performance.now(),send=sendMovement,benchAllowed=CONFIG.benchEnabled,origin='VOZ_BANCO'}) {
+  Object.assign(this,{view,log,paint,token,catalog,online,clock,send,benchAllowed,origin});
+  if(benchAllowed&&!CONFIG.benchEnabled&&send===sendMovement)throw Error("Banco integrado requiere coordinador inyectado");
+  this.stopTask=null;
   this.mode='local'; this.armed=false; this.proposal=null; this.active=null;
   this.busy=false; this.seq=0; this.stopUncertain=false; this.benchReady=false;
   this.pending=null; this.stopInFlight=false; this.disarmEpoch=0;
  }
  arm(mode) {
-  if(this.busy||this.active||this.stopUncertain||!['local','bench'].includes(mode))return false;
-  if(mode==='bench'&&(!CONFIG.benchEnabled||!this.token()||!this.online()||this.catalog().size!==13))return false;
+  if(this.stopTask||this.busy||this.active||this.stopUncertain||!['local','bench'].includes(mode))return false;
+  if(mode==='bench'&&(!this.benchAllowed||!this.token()||!this.online()||this.catalog().size!==13))return false;
   if(this.mode!==mode)this.benchReady=false;
   this.mode=mode; this.armed=true; this.invalidate();
   if(mode==='bench'&&!this.benchReady)this.log('Banco','Primero pulsa DETENER y comprueba HTTP y WSS. Después habilita el banco nuevamente.');
@@ -34,7 +36,7 @@ export class CommandController {
   const t=this.clock();
   const http=(async()=>{
    const r=await this.send(id,token);
-   if(r?.persistido!==true||Number(r.id_vehiculo)!==CONFIG.vehicle||Number(r.id_comando)!==id||Number(r.codigo)!==code||r.origen!=='VOZ_BANCO')throw Error('Respuesta HTTP no coincide con la orden');
+   if(r?.persistido!==true||Number(r.id_vehiculo)!==CONFIG.vehicle||Number(r.id_comando)!==id||Number(r.codigo)!==code||r.origen!==this.origin)throw Error('Respuesta HTTP no coincide con la orden');
    op.httpDone=true;
    this.log('HTTP',`${CODES[code]} · ${Math.round(this.clock()-t)} ms · persistido=true`);
    return r;
@@ -44,7 +46,7 @@ export class CommandController {
  }
  async confirm(){
   const item=this.proposal;this.invalidate();
-  if(!item||this.clock()>=item.expires||!this.armed||this.active||this.busy||!this.token())return;
+  if(this.stopTask||!item||this.clock()>=item.expires||!this.armed||this.active||this.busy||!this.token())return;
   const p=item.p,cat=this.catalog();if(cat.size!==13||!cat.has(p.codigo)){this.log('Catálogo','Orden no validada');return;}
   if(this.mode==='bench'&&!this.benchReady&&p.codigo!==13){this.log('Banco','Primero verifica DETENER');return;}
   if(p.codigo===13){await this.stop('STOP confirmado');return;}
@@ -55,7 +57,7 @@ export class CommandController {
    if(MOVEMENTS.has(p.codigo))this.timer=setTimeout(()=>void this.stop('Duración simulada cumplida'),p.duracion_ms);
    else{this.active=null;this.paint();}return;
   }
-  if(!CONFIG.benchEnabled||!this.online()){await this.disarm('Banco no disponible');return;}
+  if(!this.benchAllowed||!this.online()){await this.disarm('Banco no disponible');return;}
   this.busy=true;this.paint();
   try{
    await this.transaction(p.codigo);
@@ -68,7 +70,15 @@ export class CommandController {
   }catch(e){if(ticket===this.seq){this.log('Banco',e.message);this.stopUncertain=true;await this.stop('Fallo de comunicación · banco bloqueado');}}
   finally{if(ticket===this.seq){this.busy=false;this.paint();}}
  }
- async stop(reason='DETENER directo'){
+ stop(reason='DETENER directo'){
+  if(this.stopTask)return this.stopTask;
+  const task=Promise.resolve().then(()=>this.performStop(reason));
+  this.stopTask=task;
+  const clear=()=>{if(this.stopTask===task){this.stopTask=null;this.paint();}};
+  void task.then(clear,clear);
+  return task;
+ }
+ async performStop(reason){
   if(this.stopInFlight){this.view(13);return;}
   const wasBench=this.mode==='bench'&&(this.armed||this.active?.mode==='bench');
   // Un POST previo sin respuesta puede haberse aplicado después del STOP.
@@ -88,7 +98,7 @@ export class CommandController {
  event(data){
   if(Number(data?.id_vehiculo)!==CONFIG.vehicle||data?.tipo!=='movimiento_individual')return;
   const m=data.movimiento||{},op=this.pending,t=Date.parse(data.fecha_hora||'');
-  const match=op&&!op.seen&&m.persistido===true&&Number(m.id_vehiculo)===CONFIG.vehicle&&m.origen==='VOZ_BANCO'&&Number(m.codigo)===op.code&&Number(m.id_comando)===op.id&&Number.isFinite(t)&&t>=op.at-1000&&Math.abs(Date.now()-t)<15000;
+  const match=op&&!op.seen&&m.persistido===true&&Number(m.id_vehiculo)===CONFIG.vehicle&&m.origen===this.origin&&Number(m.codigo)===op.code&&Number(m.id_comando)===op.id&&Number.isFinite(t)&&t>=op.at-1000&&Math.abs(Date.now()-t)<15000;
   this.log('WSS',`${m.comando??'Desconocido'} · ${match?'coincidencia probable (sin ID único)':'evento recibido; no confirma ejecución'}`);
   if(match){op.seen=true;op.resolve(data);}
   // No reproducir eventos externos, iniciales, duplicados ni órdenes antiguas.

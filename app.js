@@ -104,6 +104,7 @@ let extraEnCurso = false;
 let controlJoystick = null;
 let gemeloPanel = null;
 let vozPanel = null;
+let bloqueoVozIncierto = false;
 const gemeloActivo = () => Boolean(gemeloPanel?.activo);
 const gemeloListo = () => Boolean(gemeloPanel?.activo && gemeloPanel?.listo && sesionActiva() && !armado && !coordinador?.detencionEnCurso && !coordinador?.enviando && !demoActiva && !operacionDemo);
 const gemeloVirtual = () => gemeloActivo() && !armado;
@@ -138,6 +139,7 @@ function esperarParadaJoystick({vigente,estado,ejecutar,avisar,reloj=()=>perform
 let espejoEsperado = null, espejoDesde = 0, espejoUltimo = 0;
 function limpiarEspejo(){ espejoEsperado = null; gemeloPanel?.stop(); }
 function reflejarWSS(datos){
+    if (vozPanel?.bank) { vozPanel.event(datos); return; }
     if (!gemeloActivo() || !gemeloPanel.listo || !armado || !sesionActiva() || Number(datos.id_vehiculo) !== CONFIG.VEHICULO) return;
     const m = datos.movimiento || {}, code = Number(m.codigo);
     const t = Date.parse(datos.fecha_hora || '');
@@ -562,14 +564,21 @@ function pintarControles() {
         if (botonArmar) botonArmar.disabled = true;
         UI.btnDemo.disabled = true;
     }
+    if (vozPanel?.bank) {
+        if (leyenda) leyenda.textContent = "BANCO VOZ · REST/WSS · SIN HARDWARE";
+        if (controlAviso) controlAviso.textContent = "Solo banco de comunicaciones";
+        if (UI.seguridad) UI.seguridad.textContent = "Batería, actuadores y ESP8266 físicamente desconectados.";
+    }
+    if (bloqueoVozIncierto && botonArmar) { botonArmar.disabled = true; if (leyenda) leyenda.textContent = "STOP INCIERTO · REST bloqueado en esta sesión"; }
     vozPanel?.sync();
 }
 
 function desarmar(motivo = "") {
-    vozPanel?.close("Control desarmado");
+    const eraBancoVoz = Boolean(vozPanel?.bank);
+    void vozPanel?.close("Control desarmado");
     paradaJoystickReal = null;
     limpiarEspejo();
-    const estabaArmado = armado;
+    const estabaArmado = armado && !eraBancoVoz;
 
     armado = false;
     extraEnCurso = false;
@@ -592,7 +601,7 @@ function desarmar(motivo = "") {
    ========================================== */
 
 async function alternarControl() {
-    if (vozPanel?.activo) return;
+    if (vozPanel?.activo || coordinador?.bancoVoz || bloqueoVozIncierto) return;
     if (armado) {
         limpiarEspejo();
         controlJoystick = null;
@@ -1039,7 +1048,7 @@ function instalarExtras() {
 
     UI.btnDetener?.addEventListener(
         "click",
-        () => { vozPanel?.close("DETENER del panel"); limpiarEspejo(); if (gemeloVirtual()) { controlJoystick = null; } else void detenerAhora(); }
+        () => { if (vozPanel?.activo) { void vozPanel.close("DETENER del panel"); return; } limpiarEspejo(); if (gemeloVirtual()) { controlJoystick = null; } else void detenerAhora(); }
     );
 
     UI.btnDemo?.addEventListener(
@@ -1310,6 +1319,7 @@ async function consultarPasos() {
    ========================================== */
 
 async function ejecutarDemoSeleccionada() {
+    if (vozPanel?.activo || coordinador?.bancoVoz || bloqueoVozIncierto) return;
     if (
         !armado ||
         !demoValida ||
@@ -1960,6 +1970,7 @@ async function cerrarSesion(mensaje = "") {
     if (finalizando) return;
 
     finalizando = true;
+    if (vozPanel?.activo) await vozPanel.close("Cierre de sesión");
 
     if (
         armado &&
@@ -2062,23 +2073,40 @@ function inicializar() {
         });
     }
 
-    // V3.7: voz exclusivamente virtual, con la misma sesión y el mismo visor.
+    // V3.7.1: virtual o banco exclusivo; no autoriza operación física.
     if (gemeloPanel) {
         void import('./voz/control-panel.js').then(({ArmoVoicePanel}) => {
-            const eligible = () => Boolean(gemeloListo() && gemeloPanel.mode === 'virtual' &&
-                gemeloPanel.panel.classList.contains('vista-activa') && gemeloPanel.panel.getClientRects().length &&
-                !controlJoystick && !extraEnCurso && !document.hidden && apiDisponible &&
-                ws?.readyState === WebSocket.OPEN && coordinador?.catalogoListo);
+            const online = () => ws?.readyState === WebSocket.OPEN;
+            const eligible = () => {
+                const base = gemeloPanel.activo && gemeloPanel.listo && sesionActiva() && !finalizando &&
+                    gemeloPanel.panel.classList.contains('vista-activa') && gemeloPanel.panel.getClientRects().length &&
+                    !controlJoystick && !extraEnCurso && !demoActiva && !operacionDemo && !document.hidden && apiDisponible && online() && coordinador?.catalogoListo;
+                if (!base) return false;
+                if (vozPanel?.bank) return armado && gemeloPanel.mode === 'real' && coordinador.bancoVoz && !bloqueoVozIncierto;
+                if (armado) return !vozPanel?.activo && !bloqueoVozIncierto && gemeloPanel.mode === 'real' && coordinador.puedeBancoVoz?.() === true;
+                return gemeloPanel.mode === 'virtual' && gemeloListo();
+            };
             vozPanel = new ArmoVoicePanel({
                 bar: gemeloPanel.button.parentElement,
                 eligible,
+                mode: () => armado ? 'bench' : 'virtual',
                 token: () => sesionActiva() ? token : '',
                 catalog: () => catalogo,
+                online,
+                startBank: () => eligible() && coordinador.iniciarBancoVoz(),
+                sendBank: (id,jwt) => coordinador.enviarBancoVoz(id,jwt),
+                finishBank: uncertain => {
+                    bloqueoVozIncierto ||= Boolean(uncertain || coordinador?.enviando || coordinador?.detencionEnCurso);
+                    armado = false; controlJoystick = null; paradaJoystickReal = null; limpiarEspejo();
+                    coordinador?.finalizarBancoVoz();
+                    if (bloqueoVozIncierto) registrar('STOP incierto: mantener hardware desconectado y revisar estado REST/WSS. No rearmar.');
+                },
                 view: code => {
-                    if (code === 13) return gemeloVirtual() && gemeloPanel.stop();
+                    if (code === 13) return gemeloPanel.stop();
                     if (!vozPanel?.activo || !eligible()) return false;
-                    if ([1,2,3,4,9,10,11,12].includes(code)) return gemeloPanel.send('move',code);
-                    if ([5,6,7,8].includes(code)) return gemeloPanel.send('extra',code);
+                    const bank = Boolean(vozPanel.bank);
+                    if ([1,2,3,4,9,10,11,12].includes(code)) return gemeloPanel.send(bank?'real-move':'move',code);
+                    if ([5,6,7].includes(code) || (!bank && code===8)) return gemeloPanel.send('extra',code);
                     return false;
                 },
                 onChange: pintarControles,
@@ -2125,7 +2153,7 @@ function inicializar() {
             if (!sesionActiva()) return;
 
             if (document.hidden) {
-                if (armado && coordinador) {
+                if (armado && coordinador && !coordinador.bancoVoz) {
                     void coordinador.detener({
                         forzar: true
                     });

@@ -2,17 +2,20 @@ import {AudioManager} from './src/audio-manager.js';
 import {interpret,validateProposal} from './src/ai-client.js';
 import {CONFIG,CODES,MOVEMENTS} from './src/config.js';
 import {validateCatalog} from './src/api-client.js';
+import {CommandController} from './src/command-controller.js';
 
-// Exclusively virtual. No sendMovement, no controller REST calls, no new login.
+// Voz virtual o BANCO temporal: el transporte se delega al coordinador de CONTROL. No operación física.
 export class ArmoVoicePanel {
- constructor({bar,eligible,token,catalog,view,onChange,log}) {
-  Object.assign(this,{eligible,token,catalog,view,onChange,log});
+ constructor({bar,eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online}) {
+  Object.assign(this,{eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online});
+  this.bank=null;this.closing=false;this.closeTask=null;
   this.activo=false; this.generation=0; this.blob=null; this.upload=null; this.proposal=null; this.moving=false;
   const button=this.button=document.createElement('button');button.type='button';button.className='armo-voice-toggle';button.textContent='🎙 Control por voz';button.disabled=true;button.setAttribute('aria-haspopup','dialog');bar.append(button);
   const dialog=this.dialog=document.createElement('dialog');dialog.className='armo-voice-dialog';dialog.setAttribute('aria-labelledby','armo-voice-title');
   // Static trusted markup; provider/user data is only inserted with textContent.
   dialog.innerHTML=`<header><h2 id="armo-voice-title">Control por voz · VIRTUAL</h2><button type="button" data-v="close" aria-label="Cerrar control por voz">Cerrar</button></header>
-  <p class="armo-voice-note">Solo gemelo digital. No se envían movimientos a AWS. Al enviar el audio, se transmite al proveedor seleccionado. Evita datos privados.</p>
+  <p class="armo-voice-note" data-v="note">Solo gemelo digital. No se envían movimientos a AWS. Al enviar el audio, se transmite al proveedor seleccionado. Evita datos privados.</p>
+  <div data-v="bankBar" hidden><p data-v="bankState" role="status"></p><button type="button" data-v="rearm">Habilitar banco</button></div>
   <label>Proveedor IA <select data-v="provider"><option value="gemini">Google Gemini</option><option value="groq">Groq · Whisper + JSON</option></select></label>
   <canvas data-v="wave" width="420" height="48" aria-label="Onda de audio"></canvas>
   <p data-v="status" role="status" aria-live="polite">Micrófono inactivo</p>
@@ -22,8 +25,9 @@ export class ArmoVoicePanel {
   <p data-v="expiry" aria-live="polite">Sin propuesta vigente</p><p data-v="event" role="status">Sin órdenes ejecutadas</p>`;
   document.body.append(dialog);this.el=key=>dialog.querySelector(`[data-v="${key}"]`);
   this.audio=new AudioManager({onState:s=>{this.state=s;this.text('status',({idle:'Micrófono inactivo',permission:'Solicitando permiso…',recording:'Grabando…',finishing:'Finalizando…'})[s]);this.paint();},onWave:(d,ms)=>this.wave(d,ms),onBlob:b=>{if(!this.activo)return;this.blob=b;this.text('status',`Audio listo · ${(b.size/1024).toFixed(1)} KiB`);this.paint();},onError:m=>{this.stop('Error de audio');this.text('status',m);}});
-  this.state='idle';button.onclick=()=>this.open();this.el('close').onclick=()=>this.close('Ventana cerrada');
-  this.el('record').onclick=()=>{if(!this.activo||!this.eligible()||this.moving)return;this.clearCapture();this.text('latency','Latencia IA: —');void this.audio.start();};
+  this.state='idle';button.onclick=()=>this.open();this.el('close').onclick=()=>void this.close('Ventana cerrada');
+  this.el('rearm').onclick=()=>{if(this.bank&&!this.closing&&this.eligible()){this.clearCapture();this.bank.arm('bench');this.paint();}};
+  this.el('record').onclick=()=>{if(!this.activo||this.closing||!this.eligible()||this.moving||(this.bank&&(!this.bank.armed||!this.bank.benchReady||this.bank.busy||this.bank.active||this.bank.stopTask||this.bank.stopUncertain)))return;this.clearCapture();this.text('latency','Latencia IA: —');void this.audio.start();};
   this.el('finish').onclick=()=>this.audio.finish();this.el('send').onclick=()=>void this.sendAudio();
   this.el('cancelAudio').onclick=()=>{this.clearCapture();this.text('status','Audio descartado');};
   this.el('provider').onchange=()=>{this.clearCapture();this.text('status','Proveedor cambiado; graba nuevamente.');};
@@ -39,13 +43,62 @@ export class ArmoVoicePanel {
  }
  text(k,s){this.el(k).textContent=s;}
  wave(data,ms){const canvas=this.el('wave'),ctx=canvas.getContext('2d');if(!ctx)return;const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.beginPath();ctx.strokeStyle='#0284c7';ctx.lineWidth=2;if(data){for(let i=0;i<data.length;i++){const x=i*w/(data.length-1),y=data[i]*h/256;i?ctx.lineTo(x,y):ctx.moveTo(x,y);}this.text('status',`Grabando · ${(Math.min(ms,8000)/1000).toFixed(1)} / 8 s`);}else{ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);}ctx.stroke();}
- paint(){const busy=!!this.upload||this.state!=='idle'||this.moving,valid=this.activo&&this.eligible();this.button.disabled=!this.activo&&!this.eligible();this.el('record').disabled=!valid||busy;this.el('finish').disabled=this.state!=='recording';this.el('send').disabled=!valid||busy||!this.blob;this.el('provider').disabled=busy;this.el('cancelAudio').disabled=this.moving;this.el('cancel').disabled=this.moving;this.el('confirm').disabled=!valid||busy||!this.proposal||performance.now()>=this.proposal.until;}
- sync(){if(this.activo&&!this.eligible())this.close('Control no disponible');else this.paint();}
- open(){if(this.activo||!this.eligible())return;try{validateCatalog(this.catalog());}catch{this.log('Voz: catálogo 1–13 no verificado');return;}this.activo=true;this.view(13);try{this.dialog.showModal();}catch{this.activo=false;this.onChange();return;}this.watch=setInterval(()=>this.sync(),200);this.text('event','Voz virtual habilitada; controles manuales bloqueados.');this.paint();this.onChange();}
+ paint(){
+  const bank=this.bank,busy=!!this.upload||this.state!=='idle'||this.moving||!!(bank?.busy||bank?.active||bank?.stopTask),valid=this.activo&&!this.closing&&this.eligible();
+  const ready=!bank||(bank.armed&&bank.benchReady&&!bank.stopUncertain),order=this.proposal?.p;
+  this.button.disabled=!this.activo&&!this.eligible();this.el('record').disabled=!valid||busy||!ready;this.el('finish').disabled=this.state!=='recording';this.el('send').disabled=!valid||busy||!this.blob||!ready;this.el('provider').disabled=busy||this.closing;this.el('cancelAudio').disabled=this.moving||!!bank?.active||this.closing;this.el('cancel').disabled=this.moving||!!bank?.active||this.closing;
+  this.el('confirm').disabled=!valid||busy||!ready||!order||performance.now()>=this.proposal.until||(bank&&order.codigo===8);
+  this.el('bankBar').hidden=!bank;this.el('rearm').disabled=!valid||!bank||bank.armed||busy||bank.stopUncertain;
+  if(bank)this.text('bankState',bank.stopUncertain&&!bank.stopInFlight?'STOP incierto · cerrar y revisar; no rearmar':bank.busy?'Esperando HTTP/WSS…':!bank.armed?'Banco desarmado · habilítalo nuevamente':bank.benchReady?'Banco preparado · confirma cada propuesta':'Primero pulsa DETENER y verifica HTTP/WSS');
+ }
+ sync(){if(this.activo&&!this.closing&&!this.eligible())void this.close('Control no disponible');else this.paint();}
+ open(){
+  if(this.activo||this.closing||!this.eligible())return;
+  try{validateCatalog(this.catalog());}catch{this.log('Voz: catálogo 1–13 no verificado');return;}
+  const real=this.mode()==='bench';
+  if(real&&!window.confirm('BANCO DE COMUNICACIONES EXCLUSIVO: desconecta físicamente batería, actuadores y ESP8266; cierra otros clientes que puedan escribir comandos. Se escribirán registros reales en AWS. No es control físico. ¿Confirmas?'))return;
+  if(real&&!this.startBank()){this.log('Voz: banco no disponible; verifica DETENER manual y espera las solicitudes pendientes.');return;}
+  this.activo=true;
+  if(real){
+   this.bank=new CommandController({view:code=>{if(!this.view(code)&&code!==13)throw Error('Visor no disponible');},log:(kind,msg)=>{this.text('event',kind+' · '+msg);this.log('Voz '+kind+': '+msg);},paint:()=>this.paint(),token:this.token,catalog:()=>validateCatalog(this.catalog()),online:this.online,send:this.sendBank,benchAllowed:true,origin:'VOZ_CONTROL_BANCO'});
+   this.dialog.querySelector('h2').textContent='Control por voz · BANCO REST/WSS';
+   this.text('note','BANCO EXCLUSIVO: escribe en AWS. Hardware físicamente desconectado. DEMO queda fuera del banco integrado. Al enviar audio se transmite al proveedor seleccionado.');
+   if(!this.bank.arm('bench')){void this.close('No fue posible preparar banco');return;}
+  }else{this.bank=null;this.dialog.querySelector('h2').textContent='Control por voz · VIRTUAL';this.text('note','Solo gemelo digital. No se envían movimientos a AWS. Al enviar audio se transmite al proveedor seleccionado. Evita datos privados.');this.view(13);}
+  try{this.dialog.showModal();}catch{void this.close('No se pudo abrir la ventana');return;}
+  this.watch=setInterval(()=>this.sync(),200);this.text('event',real?'Banco habilitado: primero pulsa DETENER.':'Voz virtual habilitada; controles manuales bloqueados.');this.paint();this.onChange();
+ }
+ event(data){if(!this.bank)return;this.bank.event(data);if(data?.tipo==='movimiento_individual'&&Number(data.id_vehiculo)===CONFIG.vehicle&&data.movimiento?.origen!=='VOZ_CONTROL_BANCO'){this.bank.stopUncertain=true;if(!this.closing)void this.close('Evento de otro controlador; banco desarmado');}}
  invalidate(){clearTimeout(this.expiryTimer);this.proposal=null;this.text('expiry','Sin propuesta vigente');}
  clearCapture(){++this.generation;this.upload?.abort();this.upload=null;this.blob=null;this.audio.cancel();this.invalidate();this.text('code','Sin propuesta');this.text('json','Sin propuesta');this.paint();}
- async sendAudio(){if(!this.activo||!this.eligible()||!this.blob||this.upload||this.moving||this.state!=='idle')return;this.invalidate();const g=++this.generation,b=this.blob;this.blob=null;const ac=this.upload=new AbortController(),t=performance.now(),provider=this.el('provider').value;this.text('status','Interpretando audio…');this.paint();try{const p=validateProposal(await interpret(b,provider,this.token(),ac.signal));if(g!==this.generation||!this.activo||!this.eligible())return;const cat=validateCatalog(this.catalog());this.text('latency',`Latencia IA: ${Math.round(performance.now()-t)} ms`);this.text('json',JSON.stringify(p,null,2));this.text('code',p.valido?`${p.codigo} · ${CODES[p.codigo]} / ID ${cat.get(p.codigo).id}`:'Propuesta rechazada');this.text('status','Audio enviado al proveedor');if(p.valido){this.proposal={p,until:performance.now()+CONFIG.proposalMs};this.text('expiry','Confirma antes de 10 segundos');this.expiryTimer=setTimeout(()=>{this.invalidate();this.paint();},CONFIG.proposalMs);}this.log(`Voz ${provider}: ${p.valido?'propuesta '+p.codigo:'rechazada'}`);}catch(e){if(g!==this.generation)return;this.close('Error IA: '+e.message);this.log('Voz: '+e.message);}finally{if(g===this.generation){this.upload=null;this.paint();}}}
- confirm(){const item=this.proposal;this.invalidate();if(!item||performance.now()>=item.until||!this.activo||!this.eligible()||this.moving||this.upload||this.state!=='idle'){this.paint();return;}try{validateCatalog(this.catalog());}catch{this.close('Catálogo no disponible');return;}const p=validateProposal(item.p);if(p.codigo===13){this.stop('DETENER confirmado');return;}if(!this.view(p.codigo)){this.close('Visor no disponible');return;}this.log(`Voz: confirmación ${p.codigo} · ${CODES[p.codigo]} · solo virtual`);this.text('event',`${CODES[p.codigo]} · SIMULADO (sin REST)`);if(MOVEMENTS.has(p.codigo)||p.codigo===8){this.moving=true;this.timer=setTimeout(()=>this.stop('Duración virtual cumplida'),p.codigo===8?1500:p.duracion_ms);}this.paint();}
- stop(reason){clearTimeout(this.timer);this.moving=false;if(this.activo)this.view(13);this.clearCapture();this.text('event',reason);this.log('Voz STOP: '+reason);this.paint();}
- close(reason='Voz cerrada'){if(!this.activo)return;this.stop(reason);this.activo=false;clearInterval(this.watch);if(this.dialog.open)this.dialog.close();this.onChange();this.paint();}
+ async sendAudio(){if(!this.activo||this.closing||!this.eligible()||!this.blob||this.upload||this.moving||this.state!=='idle'||(this.bank&&(!this.bank.armed||!this.bank.benchReady||this.bank.busy||this.bank.active||this.bank.stopTask||this.bank.stopUncertain)))return;this.invalidate();const g=++this.generation,b=this.blob;this.blob=null;const ac=this.upload=new AbortController(),t=performance.now(),provider=this.el('provider').value;this.text('status','Interpretando audio…');this.paint();try{const p=validateProposal(await interpret(b,provider,this.token(),ac.signal));if(g!==this.generation||!this.activo||!this.eligible())return;const cat=validateCatalog(this.catalog());this.text('latency',`Latencia IA: ${Math.round(performance.now()-t)} ms`);this.text('json',JSON.stringify(p,null,2));this.text('code',p.valido?`${p.codigo} · ${CODES[p.codigo]} / ID ${cat.get(p.codigo).id}`:'Propuesta rechazada');this.text('status','Audio enviado al proveedor');if(p.valido&&this.bank&&p.codigo===8){this.text('event','DEMO por voz permanece virtual; no se envía al banco integrado.');}else if(p.valido){this.proposal={p,until:performance.now()+CONFIG.proposalMs};this.text('expiry','Confirma antes de 10 segundos');this.expiryTimer=setTimeout(()=>{this.invalidate();this.paint();},CONFIG.proposalMs);}this.log(`Voz ${provider}: ${p.valido?'propuesta '+p.codigo:'rechazada'}`);}catch(e){if(g!==this.generation)return;this.close('Error IA: '+e.message);this.log('Voz: '+e.message);}finally{if(g===this.generation){this.upload=null;this.paint();}}}
+ async confirm(){
+  const item=this.proposal;this.invalidate();
+  if(!item||performance.now()>=item.until||!this.activo||this.closing||!this.eligible()||this.moving||this.upload||this.state!=='idle'){this.paint();return;}
+  try{validateCatalog(this.catalog());}catch{void this.close('Catálogo no disponible');return;}
+  const p=validateProposal(item.p);
+  if(this.bank){if(!this.bank.armed||!this.bank.benchReady||this.bank.busy||this.bank.active||this.bank.stopTask||p.codigo===8){this.paint();return;}this.bank.offer(p);await this.bank.confirm();this.paint();return;}
+  if(p.codigo===13){await this.stop('DETENER confirmado');return;}
+  if(!this.view(p.codigo)){void this.close('Visor no disponible');return;}
+  this.log(`Voz: confirmación ${p.codigo} · ${CODES[p.codigo]} · solo virtual`);this.text('event',`${CODES[p.codigo]} · SIMULADO (sin REST)`);
+  if(MOVEMENTS.has(p.codigo)||p.codigo===8){this.moving=true;this.timer=setTimeout(()=>void this.stop('Duración virtual cumplida'),p.codigo===8?1500:p.duracion_ms);}this.paint();
+ }
+ async stop(reason){
+  clearTimeout(this.timer);this.moving=false;this.clearCapture();
+  if(this.bank){await this.bank.stop(reason);this.paint();return;}
+  if(this.activo)this.view(13);this.text('event',reason);this.log('Voz STOP: '+reason);this.paint();
+ }
+ close(reason='Voz cerrada'){
+  if(this.closeTask)return this.closeTask;
+  if(!this.activo)return Promise.resolve();
+  this.closing=true;clearInterval(this.watch);const bank=this.bank;
+  this.closeTask=Promise.resolve().then(async()=>{
+   try{this.clearCapture();if(bank)await bank.disarm(reason);else await this.stop(reason);}
+   catch(e){if(bank)bank.stopUncertain=true;this.log('Voz: cierre incierto · '+e.message);}
+   finally{
+    if(bank)this.finishBank(bank.stopUncertain);
+    this.bank=null;this.activo=false;this.closing=false;this.closeTask=null;if(this.dialog.open)this.dialog.close();this.onChange();this.paint();
+   }
+  });this.paint();return this.closeTask;
+ }
 }

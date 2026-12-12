@@ -6,6 +6,10 @@ on:
     branches: [main]
     paths:
       - 'voz/**'
+      - 'app.js'
+      - 'js/control-service.js'
+      - 'js/api-client.js'
+      - 'service-worker.js'
       - '.github/workflows/voz-ci.yml'
 
 permissions:
@@ -29,8 +33,11 @@ jobs:
           set -euo pipefail
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
-          cp -R voz/src voz/tests "$work/"
-          cd "$work"
+          mkdir "$work/voz"
+          cp -R voz/src voz/tests "$work/voz/"
+          cp -R js "$work/js"
+          printf '%s\n' '{"type":"module","private":true}' > "$work/package.json"
+          cd "$work/voz"
           printf '%s\n' '{"type":"module","private":true}' > package.json
           cat > no-network.mjs <<'JS'
           globalThis.fetch = async () => { throw Error('Red real prohibida en CI'); };
@@ -60,6 +67,7 @@ jobs:
             console.log('OK: timeout simulado, sin reintento');
           } finally {globalThis.fetch=blockedFetch;}
           JS
+          node --import ./no-network.mjs --test tests/banco-integrado.test.mjs
           # Las pruebas históricas de banco requieren habilitarlo únicamente
           # en la copia temporal. No se cambia ni publica el repositorio.
           node --input-type=module <<'JS'

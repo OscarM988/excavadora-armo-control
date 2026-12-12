@@ -317,9 +317,11 @@ export function crearMapaComandos(lista) {
 export async function enviarMovimiento(
     idComando,
     token,
-    signal = undefined
+    signal = undefined,
+    origen = "CONTROL_WEB"
 ) {
     validarId(idComando, "id_comando");
+    if (!["CONTROL_WEB", "VOZ_CONTROL_BANCO"].includes(origen)) throw new APIError("Origen no permitido");
 
     if (
         typeof token !== "string" ||
@@ -340,7 +342,7 @@ export async function enviarMovimiento(
             body: {
                 id_vehiculo: ID_VEHICULO,
                 id_comando: idComando,
-                origen: "CONTROL_WEB"
+                origen
             }
         }
     );
