@@ -6,8 +6,8 @@ import {CommandController} from './src/command-controller.js';
 
 // Voz virtual o BANCO temporal: el transporte se delega al coordinador de CONTROL. No operación física.
 export class ArmoVoicePanel {
- constructor({bar,eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online}) {
-  Object.assign(this,{eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online});
+ constructor({bar,eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online,cancelBank}) {
+  Object.assign(this,{eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online,cancelBank});
   this.bank=null;this.closing=false;this.closeTask=null;
   this.activo=false; this.generation=0; this.blob=null; this.upload=null; this.proposal=null; this.moving=false;
   const button=this.button=document.createElement('button');button.type='button';button.className='armo-voice-toggle';button.textContent='🎙 Control por voz';button.disabled=true;button.setAttribute('aria-haspopup','dialog');bar.append(button);
@@ -25,6 +25,14 @@ export class ArmoVoicePanel {
   <p data-v="expiry" aria-live="polite">Sin propuesta vigente</p><p data-v="event" role="status">Sin órdenes ejecutadas</p>`;
   document.body.append(dialog);this.el=key=>dialog.querySelector(`[data-v="${key}"]`);
   this.audio=new AudioManager({onState:s=>{this.state=s;this.text('status',({idle:'Micrófono inactivo',permission:'Solicitando permiso…',recording:'Grabando…',finishing:'Finalizando…'})[s]);this.paint();},onWave:(d,ms)=>this.wave(d,ms),onBlob:b=>{if(!this.activo)return;this.blob=b;this.text('status',`Audio listo · ${(b.size/1024).toFixed(1)} KiB`);this.paint();},onError:m=>{this.stop('Error de audio');this.text('status',m);}});
+  // Confirmación dentro de la página: no usa window.confirm ni suspende el foco del navegador.
+  const consent=this.consent=document.createElement('dialog');consent.className='armo-voice-dialog';consent.setAttribute('aria-labelledby','armo-bank-consent-title');
+  consent.innerHTML=`<h2 id="armo-bank-consent-title">Confirmar banco REST/WSS</h2><p>Solo pruebas de comunicación. Se escribirán registros reales en AWS. No autoriza operación física.</p><label><span><input type="checkbox" data-consent="check"> Confirmo que batería, actuadores y ESP8266 están físicamente desconectados y no hay otros clientes escribiendo comandos.</span></label><div class="armo-voice-actions"><button type="button" data-consent="accept" disabled>Aceptar banco sin hardware</button><button type="button" data-consent="cancel" autofocus>Cancelar</button></div>`;
+  document.body.append(consent);this.consentCheck=consent.querySelector('[data-consent="check"]');this.consentAccept=consent.querySelector('[data-consent="accept"]');
+  this.consentCheck.onchange=()=>{this.consentAccept.disabled=!this.consentCheck.checked;};
+  this.consentAccept.onclick=()=>this.acceptConsent();
+  consent.querySelector('[data-consent="cancel"]').onclick=()=>this.cancelConsent('Consentimiento cancelado');
+  consent.addEventListener('cancel',e=>{e.preventDefault();this.cancelConsent('Consentimiento cancelado por Escape');});
   this.state='idle';button.onclick=()=>this.open();this.el('close').onclick=()=>void this.close('Ventana cerrada');
   this.el('rearm').onclick=()=>{if(this.bank&&!this.closing&&this.eligible()){this.clearCapture();this.bank.arm('bench');this.paint();}};
   this.el('record').onclick=()=>{if(!this.activo||this.closing||!this.eligible()||this.moving||(this.bank&&(!this.bank.armed||!this.bank.benchReady||this.bank.busy||this.bank.active||this.bank.stopTask||this.bank.stopUncertain)))return;this.clearCapture();this.text('latency','Latencia IA: —');void this.audio.start();};
@@ -35,10 +43,10 @@ export class ArmoVoicePanel {
   this.el('stop').onclick=()=>this.stop('DETENER directo, sin IA');
   dialog.addEventListener('cancel',e=>{e.preventDefault();this.stop('DETENER por Escape');});
   dialog.addEventListener('close',()=>{if(this.activo)this.close('Ventana cerrada');});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)this.close('Pantalla oculta');});
-  window.addEventListener('pagehide',()=>this.close('Página cerrada'));
-  window.addEventListener('offline',()=>this.close('Sin red'));
-  window.addEventListener('blur',()=>this.close('Pérdida de foco'));
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)this.interrupt('Pantalla oculta');});
+  window.addEventListener('pagehide',()=>this.interrupt('Página cerrada'));
+  window.addEventListener('offline',()=>this.interrupt('Sin red'));
+  window.addEventListener('blur',()=>this.interrupt('Pérdida de foco'));
   this.wave(null,0);this.paint();
  }
  text(k,s){this.el(k).textContent=s;}
@@ -51,13 +59,27 @@ export class ArmoVoicePanel {
   this.el('bankBar').hidden=!bank;this.el('rearm').disabled=!valid||!bank||bank.armed||busy||bank.stopUncertain;
   if(bank)this.text('bankState',bank.stopUncertain&&!bank.stopInFlight?'STOP incierto · cerrar y revisar; no rearmar':bank.busy?'Esperando HTTP/WSS…':!bank.armed?'Banco desarmado · habilítalo nuevamente':bank.benchReady?'Banco preparado · confirma cada propuesta':'Primero pulsa DETENER y verifica HTTP/WSS');
  }
- sync(){if(this.activo&&!this.closing&&!this.eligible())void this.close('Control no disponible');else this.paint();}
- open(){
-  if(this.activo||this.closing||!this.eligible())return;
+ dismissConsent(){if(this.consent.open)this.consent.close();this.consentCheck.checked=false;this.consentAccept.disabled=true;}
+ cancelConsent(reason){if(!this.consent.open)return;this.dismissConsent();this.log('Voz: '+reason+' · banco no habilitado');this.cancelBank(reason);}
+ interrupt(reason){if(this.consent.open)this.cancelConsent(reason);else void this.close(reason);}
+ acceptConsent(){
+  if(!this.consent.open||!this.consentCheck.checked)return;
+  if(document.hidden||!document.hasFocus()||!this.eligible()||this.mode()!=='bench'){this.cancelConsent('Condiciones del banco cambiaron');return;}
+  this.dismissConsent();this.open(true);
+ }
+ sync(){if(this.consent.open&&(!this.eligible()||document.hidden||!document.hasFocus()||this.mode()!=='bench'))this.cancelConsent('Control no disponible');else if(this.activo&&!this.closing&&!this.eligible())void this.close('Control no disponible');else this.paint();}
+ open(confirmed=false){
+  if(this.activo||this.closing||this.consent.open||!this.eligible())return;
   try{validateCatalog(this.catalog());}catch{this.log('Voz: catálogo 1–13 no verificado');return;}
   const real=this.mode()==='bench';
-  if(real&&!window.confirm('BANCO DE COMUNICACIONES EXCLUSIVO: desconecta físicamente batería, actuadores y ESP8266; cierra otros clientes que puedan escribir comandos. Se escribirán registros reales en AWS. No es control físico. ¿Confirmas?'))return;
-  if(real&&!this.startBank()){this.log('Voz: banco no disponible; verifica DETENER manual y espera las solicitudes pendientes.');return;}
+  if(confirmed&&!real)return;
+  if(real&&(document.hidden||!document.hasFocus())){this.cancelBank('Banco sin foco');return;}
+  if(real&&!confirmed){
+   this.consentCheck.checked=false;this.consentAccept.disabled=true;
+   try{this.consent.showModal();}catch{this.cancelBank('No se pudo abrir confirmación del banco');}
+   return;
+  }
+  if(real&&!this.startBank()){this.log('Voz: banco no disponible; verifica DETENER manual y espera las solicitudes pendientes.');this.cancelBank('Banco no disponible');return;}
   this.activo=true;
   if(real){
    this.bank=new CommandController({view:code=>{if(!this.view(code)&&code!==13)throw Error('Visor no disponible');},log:(kind,msg)=>{this.text('event',kind+' · '+msg);this.log('Voz '+kind+': '+msg);},paint:()=>this.paint(),token:this.token,catalog:()=>validateCatalog(this.catalog()),online:this.online,send:this.sendBank,benchAllowed:true,origin:'VOZ_CONTROL_BANCO'});
@@ -89,6 +111,7 @@ export class ArmoVoicePanel {
   if(this.activo)this.view(13);this.text('event',reason);this.log('Voz STOP: '+reason);this.paint();
  }
  close(reason='Voz cerrada'){
+  if(this.consent.open)this.dismissConsent();
   if(this.closeTask)return this.closeTask;
   if(!this.activo)return Promise.resolve();
   this.closing=true;clearInterval(this.watch);const bank=this.bank;

@@ -2093,6 +2093,7 @@ function inicializar() {
                 token: () => sesionActiva() ? token : '',
                 catalog: () => catalogo,
                 online,
+                cancelBank: reason => desarmar("Banco de voz cancelado: " + reason),
                 startBank: () => eligible() && coordinador.iniciarBancoVoz(),
                 sendBank: (id,jwt) => coordinador.enviarBancoVoz(id,jwt),
                 finishBank: uncertain => {
