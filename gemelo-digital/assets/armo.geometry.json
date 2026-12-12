@@ -1,0 +1,289 @@
+{
+  "status": "v1_provisional_reference_only",
+  "units": "m",
+  "authoringUnits": "mm",
+  "axis": {
+    "forward": "+X",
+    "up": "+Y",
+    "right": "+Z"
+  },
+  "commercialReferenceMm": [
+    170,
+    80,
+    45
+  ],
+  "boundsMm": [
+    [
+      -40.0,
+      -1.0842021724855044e-16,
+      -22.500000000000004
+    ],
+    [
+      130.0,
+      80.00000000000001,
+      22.500000000000004
+    ]
+  ],
+  "extentMm": [
+    170.0,
+    80.00000000000001,
+    45.00000000000001
+  ],
+  "joints": [
+    {
+      "node": "turret",
+      "parent": "chassis",
+      "originMm": [
+        0,
+        23,
+        0
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "poseRad": 0,
+      "limitsRad": null,
+      "advertisedTravelDeg": 310
+    },
+    {
+      "node": "boom",
+      "parent": "turret",
+      "originMm": [
+        9,
+        14,
+        5
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "poseRad": 0,
+      "limitsRad": null
+    },
+    {
+      "node": "stick",
+      "parent": "boom",
+      "originMm": [
+        63,
+        35,
+        0
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "poseRad": 0,
+      "limitsRad": null
+    },
+    {
+      "node": "bucket",
+      "parent": "stick",
+      "originMm": [
+        31,
+        -46,
+        0
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "poseRad": 0,
+      "limitsRad": null
+    }
+  ],
+  "pistons": [
+    {
+      "name": "piston_boom",
+      "a": {
+        "node": "turret",
+        "mm": [
+          3,
+          6,
+          0
+        ]
+      },
+      "b": {
+        "node": "boom",
+        "mm": [
+          13,
+          19,
+          -4.8
+        ]
+      },
+      "bodyFraction": 0.62,
+      "poseLengthMm": 33.01575381541363
+    },
+    {
+      "name": "piston_stick",
+      "a": {
+        "node": "boom",
+        "mm": [
+          31,
+          35,
+          0
+        ]
+      },
+      "b": {
+        "node": "stick",
+        "mm": [
+          3,
+          6,
+          0
+        ]
+      },
+      "bodyFraction": 0.62,
+      "poseLengthMm": 35.51056180912942
+    },
+    {
+      "name": "piston_bucket",
+      "a": {
+        "node": "stick",
+        "mm": [
+          4,
+          -5,
+          -4.4
+        ]
+      },
+      "b": {
+        "node": "bucket_linkage",
+        "mm": [
+          0,
+          0,
+          -4.3
+        ]
+      },
+      "bodyFraction": 0.62,
+      "poseLengthMm": 39.11534225850516
+    }
+  ],
+  "track": {
+    "centerSpacingMm": 32,
+    "nominalPathRadiusMm": 10.5,
+    "straightLengthMm": 50,
+    "treadCountEstimate": 40,
+    "speedCalibration": null
+  },
+  "unverified": [
+    "individual dimensions",
+    "joint stops and sign relative to real command",
+    "actual linkage constraints and cylinder stroke",
+    "hidden/rear and bottom geometry",
+    "physical motion coupling",
+    "collision clearance"
+  ],
+  "partBoundsMm": {
+    "chassis": [
+      [
+        -27.0,
+        3.4999999999999996,
+        -13.000000000000002
+      ],
+      [
+        27.0,
+        23.000000000000004,
+        13.000000000000002
+      ]
+    ],
+    "track_left": [
+      [
+        -36.011839348674016,
+        -1.0842021724855044e-16,
+        -6.500000000000001
+      ],
+      [
+        36.011839348674016,
+        22.000000000000004,
+        6.500000000000001
+      ]
+    ],
+    "track_right": [
+      [
+        -36.011839348674016,
+        -1.0842021724855044e-16,
+        -6.500000000000001
+      ],
+      [
+        36.011839348674016,
+        22.000000000000004,
+        6.500000000000001
+      ]
+    ],
+    "turret": [
+      [
+        -38.50000000000001,
+        1.3010426069826053e-15,
+        -19.5
+      ],
+      [
+        20.5,
+        6.0,
+        19.5
+      ]
+    ],
+    "body": [
+      [
+        -40.0,
+        4.0,
+        -12.925
+      ],
+      [
+        -6.0,
+        30.225,
+        18.5
+      ]
+    ],
+    "cabin": [
+      [
+        -11.0,
+        2.0,
+        -9.000000000000002
+      ],
+      [
+        13.100000000000001,
+        31.5,
+        9.000000000000002
+      ]
+    ],
+    "boom": [
+      [
+        -4.0,
+        -7.0,
+        -4.7
+      ],
+      [
+        69.0,
+        41.0,
+        4.7
+      ]
+    ],
+    "stick": [
+      [
+        -5.0,
+        -50.0,
+        -5.200000000000001
+      ],
+      [
+        34.0,
+        8.0,
+        5.200000000000001
+      ]
+    ],
+    "bucket": [
+      [
+        -18.000000000000004,
+        -23.0,
+        -8.7
+      ],
+      [
+        27.0,
+        4.0,
+        8.7
+      ]
+    ]
+  }
+}
