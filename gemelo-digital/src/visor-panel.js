@@ -26,18 +26,20 @@ let lastX=0,lastZ=0;function apply(){root.position.set(sim.pose.x,0,sim.pose.z);
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}}new ResizeObserver(resize).observe(stage);resize();frameCamera();apply();
 
 // Only messages from the embedding ARMO panel, same origin, no physical transport.
-let lastSeq=0,ready=true;const report=type=>parent.postMessage({protocol:'armo-panel-v1',type},location.origin);
+let lastSeq=0,ready=true,real=false;const report=type=>parent.postMessage({protocol:'armo-panel-v1',type},location.origin);
 const stop=(why='STOP virtual')=>{sim.stop(why);demo.cancel(why);music.stop();};
 let audioToken=0;
 window.addEventListener('message',async e=>{const d=e.data;if(!ready||parent===window||e.source!==parent||e.origin!==location.origin||d?.protocol!=='armo-panel-v1'||!Number.isSafeInteger(d.seq)||d.seq<=lastSeq)return;lastSeq=d.seq;
  if(d.type==='stop'){audioToken++;stop();return;}
+ if(d.type==='mode'){audioToken++;stop();real=d.code==='real';el('loading').textContent=real?'REAL · Pose estimada por WSS':'VIRTUAL · Pose estimada';return;}
+ if(d.type==='real-move'&&real&&!document.hidden&&[1,2,3,4,9,10,11,12].includes(d.code)){demo.cancel('Evento WSS');sim.start(d.code,'wss',performance.now(),2000);return;}
  if(document.hidden)return;
- if(d.type==='move'&&[1,2,3,4,9,10,11,12].includes(d.code)){demo.cancel('Control manual');sim.startHeld(d.code,'panel',performance.now());return;}
+ if(!real&&d.type==='move'&&[1,2,3,4,9,10,11,12].includes(d.code)){demo.cancel('Control manual');sim.startHeld(d.code,'panel',performance.now());return;}
  if(d.type!=='extra')return;
  if(d.code===5){if(music.running){audioToken++;music.stop();}else{const t=++audioToken;await music.start();if(t!==audioToken)music.stop();}}
  if(d.code===6){stop('Cambio de velocidad');sim.setFast(sim.speedFactor===1);}
  if(d.code===7)setLights(!lightsOn);
- if(d.code===8){if(demo.running)stop('DEMO cancelado');else{stop('Inicio DEMO');demo.start(performance.now());}}
+ if(!real&&d.code===8){if(demo.running)stop('DEMO cancelado');else{stop('Inicio DEMO');demo.start(performance.now());}}
 });
 window.addEventListener('blur',()=>{audioToken++;stop();});document.addEventListener('visibilitychange',()=>{if(document.hidden){audioToken++;stop();}});window.addEventListener('pagehide',()=>{audioToken++;stop();});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;stop();report('error');el('loading').textContent='Contexto gráfico perdido';});

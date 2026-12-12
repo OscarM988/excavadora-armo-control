@@ -2,7 +2,7 @@
 // Bridge exclusively local. Does not access API, JWT, WebSocket or the coordinator.
 window.ArmoPanelGemelo=class {
  constructor({canOpen,onChange}){
-  this.canOpen=canOpen;this.onChange=onChange;this.activo=false;this.listo=false;this.seq=0;this.frame=null;
+  this.canOpen=canOpen;this.onChange=onChange;this.activo=false;this.listo=false;this.seq=0;this.frame=null;this.mode="virtual";
   this.panel=document.querySelector('#pantallaControl .zona-controles-principales').closest('section');
   this.button=document.createElement('button');this.button.type='button';this.button.id='armo-gemelo-toggle';this.button.textContent='Gemelo digital';this.button.setAttribute('aria-expanded','false');
   this.label=document.createElement('span');this.label.className='armo-gemelo-status';this.label.setAttribute('role','status');
@@ -13,7 +13,8 @@ window.ArmoPanelGemelo=class {
   window.addEventListener('blur',()=>this.stop());document.addEventListener('visibilitychange',()=>{if(document.hidden)this.stop();});window.addEventListener('pagehide',()=>this.stop());
   new MutationObserver(()=>{if(this.activo&&(!this.panel.classList.contains('vista-activa')||!this.panel.getClientRects().length))this.close();}).observe(document.querySelector('#pantallaControl'),{attributes:true,subtree:true,attributeFilter:['class','hidden']});
  }
- open(){if(this.activo||!this.canOpen())return;this.activo=true;this.listo=false;this.seq=0;this.panel.classList.add('armo-gemelo-abierto');this.box.hidden=false;this.button.setAttribute('aria-expanded','true');this.button.textContent='Cerrar gemelo digital';this.label.textContent='Cargando · REST bloqueado';this.onChange();const frame=document.createElement('iframe');frame.title='Vista 3D virtual ARMO';frame.src='./gemelo-digital/visor-panel.html';frame.allow='fullscreen';this.frame=frame;this.box.replaceChildren(frame);}
+ open(){if(this.activo||!this.canOpen())return;this.activo=true;this.listo=false;this.seq=0;this.mode="virtual";this.panel.classList.add('armo-gemelo-abierto');this.box.hidden=false;this.button.setAttribute('aria-expanded','true');this.button.textContent='Cerrar gemelo digital';this.label.textContent='Cargando · REST bloqueado';this.onChange();const frame=document.createElement('iframe');frame.title='Vista 3D virtual ARMO';frame.src='./gemelo-digital/visor-panel.html';frame.allow='fullscreen';this.frame=frame;this.box.replaceChildren(frame);}
+ setMode(mode){if(this.mode===mode)return;this.mode=mode;this.stop();this.label.textContent=mode==="real"?"REAL · Pose estimada por WSS":"VIRTUAL · REST bloqueado";this.send("mode",mode);}
  close(){if(!this.activo)return;this.stop();this.activo=false;this.listo=false;this.frame?.remove();this.frame=null;this.box.hidden=true;this.panel.classList.remove('armo-gemelo-abierto');this.button.setAttribute('aria-expanded','false');this.button.textContent='Gemelo digital';this.label.textContent='';this.onChange();}
  send(type,code){if(!this.activo||!this.frame||(!this.listo&&type!=='stop'))return false;this.frame.contentWindow.postMessage({protocol:'armo-panel-v1',type,code,seq:++this.seq},location.origin);return true;}
  move(tipo,dir){const map={direccion:{arriba:1,abajo:2,izquierda:3,derecha:4},brazo:{arriba:10,abajo:9,izquierda:11,derecha:12}};const code=map[tipo]?.[dir];return code?this.send('move',code):this.stop();}
