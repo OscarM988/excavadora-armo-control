@@ -103,6 +103,7 @@ let armado = false;
 let extraEnCurso = false;
 let controlJoystick = null;
 let gemeloPanel = null;
+let vozPanel = null;
 const gemeloActivo = () => Boolean(gemeloPanel?.activo);
 const gemeloListo = () => Boolean(gemeloPanel?.activo && gemeloPanel?.listo && sesionActiva() && !armado && !coordinador?.detencionEnCurso && !coordinador?.enviando && !demoActiva && !operacionDemo);
 const gemeloVirtual = () => gemeloActivo() && !armado;
@@ -556,9 +557,16 @@ function pintarControles() {
         if (controlAviso) controlAviso.textContent = "REST activo · WSS no confirma movimiento físico";
         if (UI.seguridad) UI.seguridad.textContent = "Control real habilitado manualmente; pose estimada, no telemetría.";
     }
+    if (vozPanel?.activo) {
+        extras.forEach(b => { b.disabled = true; });
+        if (botonArmar) botonArmar.disabled = true;
+        UI.btnDemo.disabled = true;
+    }
+    vozPanel?.sync();
 }
 
 function desarmar(motivo = "") {
+    vozPanel?.close("Control desarmado");
     paradaJoystickReal = null;
     limpiarEspejo();
     const estabaArmado = armado;
@@ -584,6 +592,7 @@ function desarmar(motivo = "") {
    ========================================== */
 
 async function alternarControl() {
+    if (vozPanel?.activo) return;
     if (armado) {
         limpiarEspejo();
         controlJoystick = null;
@@ -870,6 +879,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
 
     zona.addEventListener("pointerdown", ev => {
         if (
+            vozPanel?.activo ||
             (gemeloVirtual() ? !entradaVirtualLista() : !armado) ||
             extraEnCurso ||
             (
@@ -925,6 +935,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
 
         if (
             !mapa[ev.key] ||
+            vozPanel?.activo ||
             (gemeloVirtual() ? !entradaVirtualLista() : !armado) ||
             extraEnCurso ||
             (
@@ -973,6 +984,7 @@ function instalarExtras() {
         boton.addEventListener(
             "click",
             async () => {
+                if (vozPanel?.activo) return;
                 if (gemeloVirtual()) {
                     if (gemeloListo()) { controlJoystick = null; gemeloPanel.extra(i); }
                     return;
@@ -1027,7 +1039,7 @@ function instalarExtras() {
 
     UI.btnDetener?.addEventListener(
         "click",
-        () => { limpiarEspejo(); if (gemeloVirtual()) { controlJoystick = null; } else void detenerAhora(); }
+        () => { vozPanel?.close("DETENER del panel"); limpiarEspejo(); if (gemeloVirtual()) { controlJoystick = null; } else void detenerAhora(); }
     );
 
     UI.btnDemo?.addEventListener(
@@ -2048,6 +2060,32 @@ function inicializar() {
             canOpen: () => sesionActiva() && !armado && !demoActiva && !operacionDemo && !extraEnCurso && !controlJoystick && !coordinador?.enviando && !coordinador?.detencionEnCurso,
             onChange: () => { controlJoystick = null; if (armado && (!gemeloPanel.activo || !gemeloPanel.listo)) desarmar("Visor cerrado o no disponible; control bloqueado."); else pintarControles(); }
         });
+    }
+
+    // V3.7: voz exclusivamente virtual, con la misma sesión y el mismo visor.
+    if (gemeloPanel) {
+        void import('./voz/control-panel.js').then(({ArmoVoicePanel}) => {
+            const eligible = () => Boolean(gemeloListo() && gemeloPanel.mode === 'virtual' &&
+                gemeloPanel.panel.classList.contains('vista-activa') && gemeloPanel.panel.getClientRects().length &&
+                !controlJoystick && !extraEnCurso && !document.hidden && apiDisponible &&
+                ws?.readyState === WebSocket.OPEN && coordinador?.catalogoListo);
+            vozPanel = new ArmoVoicePanel({
+                bar: gemeloPanel.button.parentElement,
+                eligible,
+                token: () => sesionActiva() ? token : '',
+                catalog: () => catalogo,
+                view: code => {
+                    if (code === 13) return gemeloVirtual() && gemeloPanel.stop();
+                    if (!vozPanel?.activo || !eligible()) return false;
+                    if ([1,2,3,4,9,10,11,12].includes(code)) return gemeloPanel.send('move',code);
+                    if ([5,6,7,8].includes(code)) return gemeloPanel.send('extra',code);
+                    return false;
+                },
+                onChange: pintarControles,
+                log: registrar
+            });
+            pintarControles();
+        }).catch(error => registrar('Voz no disponible: '+error.message));
     }
 
     construirSelectorDemo();
