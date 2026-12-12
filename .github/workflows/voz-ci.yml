@@ -1,0 +1,71 @@
+name: ARMO Voz - pruebas unitarias
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'voz/**'
+      - '.github/workflows/voz-ci.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  voice-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verificar contratos y aislamiento (sin red real)
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cp -R voz/src voz/tests "$work/"
+          cd "$work"
+          printf '%s\n' '{"type":"module","private":true}' > package.json
+          cat > no-network.mjs <<'JS'
+          globalThis.fetch = async () => { throw Error('Red real prohibida en CI'); };
+          globalThis.WebSocket = class { constructor() { throw Error('WSS real prohibido en CI'); } };
+          JS
+          node --import ./no-network.mjs --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {CONFIG} from './src/config.js';
+          import {request,sendMovement} from './src/api-client.js';
+          import {CommandController} from './src/command-controller.js';
+          assert.equal(CONFIG.benchEnabled,false,'El banco publicado debe estar cerrado');
+          const controller = new CommandController({view:()=>{},log:()=>{},paint:()=>{},token:()=> 'fixture',catalog:()=>new Map(),online:()=>true,send:()=>{throw Error('Escritura prohibida');}});
+          assert.equal(controller.arm('bench'),false);
+          assert.throws(()=>sendMovement(1,'fixture'),/deshabilitadas/);
+          console.log('OK: banco cerrado y escritura bloqueada en configuración real');
+          const blockedFetch=globalThis.fetch;
+          let calls=0;
+          try {
+            globalThis.fetch=async()=>{calls++;return new Response(JSON.stringify({detail:'Cuota agotada'}),{status:429});};
+            await assert.rejects(request('/voice/interpret',{method:'POST',token:'fixture'}),e=>e.status===429);
+            assert.equal(calls,1);
+            console.log('OK: HTTP 429 simulado, sin reintento');
+            calls=0;
+            globalThis.fetch=async(_url,{signal})=>{calls++;return new Promise((_,reject)=>{if(signal.aborted)reject(new DOMException('Aborted','AbortError'));else signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});});};
+            await assert.rejects(request('/voice/interpret',{method:'POST',token:'fixture',timeout:20}),/timeout/);
+            assert.equal(calls,1);
+            console.log('OK: timeout simulado, sin reintento');
+          } finally {globalThis.fetch=blockedFetch;}
+          JS
+          # Las pruebas históricas de banco requieren habilitarlo únicamente
+          # en la copia temporal. No se cambia ni publica el repositorio.
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const p='src/config.js',s=fs.readFileSync(p,'utf8');
+          if(s.split('benchEnabled:false').length!==2)throw Error('Configuración inesperada');
+          fs.writeFileSync(p,s.replace('benchEnabled:false','benchEnabled:true'));
+          JS
+          node --import ./no-network.mjs --test tests/contract.test.mjs
