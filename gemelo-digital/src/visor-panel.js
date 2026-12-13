@@ -27,17 +27,29 @@ function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(w&&h){render
 
 // Only messages from the embedding ARMO panel, same origin, no physical transport.
 let lastSeq=0,ready=true,real=false;const report=type=>parent.postMessage({protocol:'armo-panel-v1',type},location.origin);
-const stop=(why='STOP virtual')=>{sim.stop(why);demo.cancel(why);if(!real)music.stop();};
+let storedStep=false;
+const stop=(why='STOP virtual',notify=true)=>{if(storedStep&&notify)report('demo-interrupted');storedStep=false;sim.stop(why);demo.cancel(why);if(!real)music.stop();};
 let audioToken=0,realMusicState='unknown';
 function silence(){audioToken++;music.stop();}
 function setRealMusic(state){realMusicState=state;if(state!=='on'){silence();return;}if(!document.hidden&&!music.running)void music.start();}
 window.addEventListener('message',async e=>{const d=e.data;if(!ready||parent===window||e.source!==parent||e.origin!==location.origin||d?.protocol!=='armo-panel-v1'||!Number.isSafeInteger(d.seq)||d.seq<=lastSeq)return;lastSeq=d.seq;
- if(d.type==='stop'){audioToken++;stop();return;}
+ if(d.type==='stop'){audioToken++;stop('STOP virtual',false);return;}
  if(d.type==='mode'){silence();stop();real=d.code==='real';realMusicState='unknown';setLights(false);el('loading').textContent=real?'REAL · Pose estimada por WSS':'VIRTUAL · Pose estimada';return;}
  if(real&&d.type==='music-state'&&['on','off','unknown'].includes(d.code)){setRealMusic(d.code);return;}
  if(real&&d.type==='lights-state'&&['on','off','unknown'].includes(d.code)){setLights(d.code==='on');return;}
  if(d.type==='real-move'&&real&&!document.hidden&&[1,2,3,4,9,10,11,12].includes(d.code)){demo.cancel('Evento WSS');sim.start(d.code,'wss',performance.now(),2000);return;}
  if(document.hidden)return;
+ if(d.type==='demo-pause'&&!real){sim.stop('Pausa virtual');return;}
+ if(d.type==='demo-step'&&!real){
+  const {code,duration}=d.code||{};if(!Number.isSafeInteger(code)||code<1||code>13||!Number.isSafeInteger(duration)||duration<1||duration>10000){stop('Paso inválido');return;}
+  demo.cancel('DEMO almacenada');sim.stop('Paso virtual');storedStep=true;
+  if([1,2,3,4,9,10,11,12].includes(code)){if(duration>2000||!sim.start(code,'stored-demo',performance.now(),duration))stop('Paso no representable');return;}
+  if(code===5){if(music.running){audioToken++;music.stop();}else{const t=++audioToken;await music.start();if(t!==audioToken)music.stop();}}
+  if(code===6)sim.setFast(sim.speedFactor===1);
+  if(code===7)setLights(!lightsOn);
+  // Código 8 es una pulsación interna del juguete: no anidar otra DEMO.
+  return;
+ }
  if(!real&&d.type==='move'&&[1,2,3,4,9,10,11,12].includes(d.code)){demo.cancel('Control manual');sim.startHeld(d.code,'panel',performance.now());return;}
  if(d.type!=='extra')return;
  if(!real&&d.code===5){if(music.running){audioToken++;music.stop();}else{const t=++audioToken;await music.start();if(t!==audioToken)music.stop();}}
@@ -48,4 +60,4 @@ window.addEventListener('message',async e=>{const d=e.data;if(!ready||parent===w
 window.addEventListener('blur',()=>{audioToken++;stop();});document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();stop();}else if(real&&realMusicState==='on'){setRealMusic('on');}});window.addEventListener('pagehide',()=>{silence();stop();});
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;silence();stop();report('error');el('loading').textContent='Contexto gráfico perdido';});
 el('camera').onclick=()=>{stop();frameCamera();};el('full').onclick=async()=>{stop();try{if(document.fullscreenElement)await document.exitFullscreen();else await stage.requestFullscreen();}catch{}};
-el('loading').textContent='VIRTUAL · Pose estimada';report('ready');let prev=performance.now();function loop(now){requestAnimationFrame(loop);const dt=Math.max(0,(now-prev)/1000);prev=now;if(!ready)return;sim.step(now,dt);demo.tick(now);music.tick();apply();orbit.update();renderer.render(scene,camera);el('fps').textContent=COMMANDS[sim.last]||'DETENER';}requestAnimationFrame(loop);
+el('loading').textContent='VIRTUAL · Pose estimada';report('ready');let prev=performance.now();function loop(now){requestAnimationFrame(loop);const dt=Math.max(0,(now-prev)/1000);prev=now;if(!ready)return;const activeStored=sim.active?.owner==='stored-demo';sim.step(now,dt);if(storedStep&&activeStored&&!sim.active&&sim.reason!=='Duración agotada / reloj inválido')stop(sim.reason);demo.tick(now);music.tick();apply();orbit.update();renderer.render(scene,camera);el('fps').textContent=COMMANDS[sim.last]||'DETENER';}requestAnimationFrame(loop);

@@ -20,7 +20,7 @@ window.ArmoPanelGemelo=class {
   bar.append(this.extraBox);
   this.box=document.createElement('div');this.box.className='armo-gemelo-box';this.box.hidden=true;bar.after(this.box);
   this.button.onclick=()=>{if(this.activo)this.close();else if(this.canOpen())this.open();else this.label.textContent='Bloquea REST y finaliza cualquier operación primero.';};
-  window.addEventListener('message',e=>{if(!this.activo||!this.frame||e.source!==this.frame.contentWindow||e.origin!==location.origin||e.data?.protocol!=='armo-panel-v1')return; if(e.data.type==='ready'){this.listo=true;this.label.textContent='VIRTUAL · REST bloqueado';this.onChange();}else if(e.data.type==='error'){this.listo=false;this.label.textContent='Error del visor; cierra y vuelve a abrir.';this.onChange();}});
+  window.addEventListener('message',e=>{if(!this.activo||!this.frame||e.source!==this.frame.contentWindow||e.origin!==location.origin||e.data?.protocol!=='armo-panel-v1')return; if(e.data.type==='ready'){this.listo=true;this.label.textContent='VIRTUAL · REST bloqueado';this.onChange();}else if(e.data.type==='demo-interrupted'){this.onDemoInterrupted?.();}else if(e.data.type==='error'){this.listo=false;this.label.textContent='Error del visor; cierra y vuelve a abrir.';this.onChange();}});
   window.addEventListener('blur',()=>this.stop());document.addEventListener('visibilitychange',()=>{if(document.hidden)this.stop();});window.addEventListener('pagehide',()=>this.stop());
   new MutationObserver(()=>{if(this.activo&&(!this.panel.classList.contains('vista-activa')||!this.panel.getClientRects().length))this.close();}).observe(document.querySelector('#pantallaControl'),{attributes:true,subtree:true,attributeFilter:['class','hidden']});
  }
