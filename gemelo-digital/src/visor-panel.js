@@ -1,4 +1,5 @@
 import {AutoDemo,VirtualMusic} from './extras.js';
+import {resetVirtual} from './reset-virtual.mjs';
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -26,9 +27,9 @@ let lastX=0,lastZ=0;function apply(){root.position.set(sim.pose.x,0,sim.pose.z);
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;if(w&&h){renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}}new ResizeObserver(resize).observe(stage);resize();frameCamera();apply();
 
 // Only messages from the embedding ARMO panel, same origin, no physical transport.
-let lastSeq=0,ready=true,real=false;const report=type=>parent.postMessage({protocol:'armo-panel-v1',type},location.origin);
+let lastSeq=0,ready=true,real=false;const report=(type,details={})=>parent.postMessage({protocol:'armo-panel-v1',type,...details},location.origin);
 let storedStep=false;
-const stop=(why='STOP virtual',notify=true)=>{if(storedStep&&notify)report('demo-interrupted');storedStep=false;sim.stop(why);demo.cancel(why);if(!real)music.stop();};
+const stop=(why='STOP virtual',notify=true)=>{if(storedStep&&notify)report('demo-interrupted',{reason:why});storedStep=false;sim.stop(why);demo.cancel(why);if(!real)music.stop();};
 let audioToken=0,realMusicState='unknown';
 function silence(){audioToken++;music.stop();}
 function setRealMusic(state){realMusicState=state;if(state!=='on'){silence();return;}if(!document.hidden&&!music.running)void music.start();}
@@ -39,6 +40,10 @@ window.addEventListener('message',async e=>{const d=e.data;if(!ready||parent===w
  if(real&&d.type==='lights-state'&&['on','off','unknown'].includes(d.code)){setLights(d.code==='on');return;}
  if(d.type==='real-move'&&real&&!document.hidden&&[1,2,3,4,9,10,11,12].includes(d.code)){demo.cancel('Evento WSS');sim.start(d.code,'wss',performance.now(),2000);return;}
  if(document.hidden)return;
+ if(d.type==='reset-virtual'){
+  let ok=false;try{ok=resetVirtual({real,storedStep,sim,demo,stop,clearAudio:()=>{audioToken++;silence();},clearLights:()=>{realMusicState='unknown';setLights(false);},redraw:()=>{lastX=sim.pose.x;lastZ=sim.pose.z;apply();frameCamera();}});}catch(e){stop('Error al reiniciar escenario',false);}
+  report('virtual-reset',{ok});return;
+ }
  if(d.type==='demo-pause'&&!real){sim.stop('Pausa virtual');return;}
  if(d.type==='demo-step'&&!real){
   const {code,duration}=d.code||{};if(!Number.isSafeInteger(code)||code<1||code>13||!Number.isSafeInteger(duration)||duration<1||duration>10000){stop('Paso inválido');return;}
@@ -57,7 +62,7 @@ window.addEventListener('message',async e=>{const d=e.data;if(!ready||parent===w
  if(!real&&d.code===7)setLights(!lightsOn);
  if(!real&&d.code===8){if(demo.running)stop('DEMO cancelado');else{stop('Inicio DEMO');demo.start(performance.now());}}
 });
-window.addEventListener('blur',()=>{audioToken++;stop();});document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();stop();}else if(real&&realMusicState==='on'){setRealMusic('on');}});window.addEventListener('pagehide',()=>{silence();stop();});
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;silence();stop();report('error');el('loading').textContent='Contexto gráfico perdido';});
+window.addEventListener('blur',()=>{audioToken++;stop('Pérdida de foco del visor');});document.addEventListener('visibilitychange',()=>{if(document.hidden){silence();stop('Pantalla oculta del visor');}else if(real&&realMusicState==='on'){setRealMusic('on');}});window.addEventListener('pagehide',()=>{silence();stop();});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;silence();stop('Contexto gráfico perdido');report('error');el('loading').textContent='Contexto gráfico perdido';});
 el('camera').onclick=()=>{stop();frameCamera();};el('full').onclick=async()=>{stop();try{if(document.fullscreenElement)await document.exitFullscreen();else await stage.requestFullscreen();}catch{}};
 el('loading').textContent='VIRTUAL · Pose estimada';report('ready');let prev=performance.now();function loop(now){requestAnimationFrame(loop);const dt=Math.max(0,(now-prev)/1000);prev=now;if(!ready)return;const activeStored=sim.active?.owner==='stored-demo';sim.step(now,dt);if(storedStep&&activeStored&&!sim.active&&sim.reason!=='Duración agotada / reloj inválido')stop(sim.reason);demo.tick(now);music.tick();apply();orbit.update();renderer.render(scene,camera);el('fps').textContent=COMMANDS[sim.last]||'DETENER';}requestAnimationFrame(loop);
