@@ -2096,7 +2096,7 @@ function inicializar() {
     }
 
     // V3.8.2a: reproducción virtual y observación WSS de solo lectura.
-    if (gemeloPanel) void Promise.all([import('./gemelo-digital/demo-almacenada.mjs'),import('./gemelo-digital/demo-wss.mjs'),import('./gemelo-digital/demo-banco.mjs')]).then(([{StoredDemo},{DemoWssObserver},{DemoBank}])=>{
+    if (gemeloPanel) void Promise.all([import('./gemelo-digital/demo-almacenada.mjs'),import('./gemelo-digital/demo-wss.mjs'),import('./gemelo-digital/demo-banco.mjs'),import('./voz/src/demo-cancel-panel.js')]).then(([{StoredDemo},{DemoWssObserver},{DemoBank},{DemoCancelPanel}])=>{
         const base=()=>Boolean(gemeloVirtual()&&gemeloPanel.listo&&gemeloPanel.mode==='virtual'&&sesionActiva()&&!finalizando&&!document.hidden&&gemeloPanel.panel.classList.contains('vista-activa')&&gemeloPanel.panel.getClientRects().length&&!vozPanel?.activo&&!controlJoystick&&!extraEnCurso&&!demoActiva&&!operacionDemo&&!coordinador?.enviando&&!coordinador?.detencionEnCurso);
         const available=()=>base()&&document.hasFocus()&&!demoObserver?.busy&&!demoBank?.blocked;
         // El observador puede esperar eventos con otra ventana visible en primer plano.
@@ -2112,11 +2112,25 @@ function inicializar() {
         const consent=document.createElement('input');consent.type='checkbox';
         const confirmLabel=document.createElement('label');confirmLabel.style.cssText='flex-basis:100%;font-size:12px';confirmLabel.append(consent,document.createTextNode(' Confirmo batería, actuadores y ESP8266 físicamente desconectados, ningún otro cliente escribiendo órdenes; el banco registra datos en AWS.'));
         const status=document.createElement('span');status.setAttribute('role','status');box.append(select,run,observe,execute,cancel,status,confirmLabel);gemeloPanel.button.parentElement.after(box);
-        let shown=false;
-        const shared={load:id=>consultarLista('/demos/'+id+'/movimientos'),catalog:()=>catalogo,send:(type,code)=>gemeloPanel.send(type,code),stop:()=>gemeloPanel.stop(),changed:()=>pintarControles(),status:msg=>{status.textContent=msg;registrar(msg);}};
+        let shown=false;let cancelVoice=null;
+        const shared={load:id=>consultarLista('/demos/'+id+'/movimientos'),catalog:()=>catalogo,send:(type,code)=>gemeloPanel.send(type,code),stop:()=>gemeloPanel.stop(),changed:()=>pintarControles(),status:msg=>{status.textContent=msg;registrar(msg);cancelVoice?.paint();}};
         demoVirtual=new StoredDemo({available,...shared});
         demoObserver=new DemoWssObserver({available:observeAvailable,...shared,status:msg=>{shared.status(msg);if(demoObserver.state==='idle')demoBank?.observationEnded(msg);}});
         demoBank=new DemoBank({available:bankAvailable,observer:demoObserver,getState:()=>modulos.api.consultarEjecucionDemo(CONFIG.VEHICULO),execute:(id,jwt)=>modulos.api.ejecutarDemo(id,jwt),cancelRemote:jwt=>modulos.api.cancelarDemo(jwt,CONFIG.VEHICULO),sendStop:(id,jwt)=>modulos.api.enviarMovimiento(id,jwt),viewStop:()=>gemeloPanel.stop(),changed:()=>pintarControles(),status:shared.status});
+        // V3.8.3c: cancelación por voz exclusiva, no habilita el panel de movimiento.
+        const cancellationTarget=()=>{
+            if(!shown||!base()||!document.hasFocus()||!token||!apiDisponible||ws?.readyState!==WebSocket.OPEN)return null;
+            const r=demoBank.run;
+            if(r&&r.issued&&r.accepted&&!r.aborted&&!r.completed&&!r.finishing&&!demoBank.uncertain&&bankAvailable())return {kind:'bank',run:r,session:token};
+            if(!demoBank.blocked&&demoVirtual.busy&&available())return {kind:'virtual',run:demoVirtual.generation,session:token};
+            return null;
+        };
+        cancelVoice=new DemoCancelPanel({parent:box,target:cancellationTarget,log:registrar,cancel:t=>{
+            const current=cancellationTarget();
+            if(!current||current.kind!==t.kind||current.run!==t.run||current.session!==t.session)return;
+            if(t.kind==='bank')void demoBank.cancel('Cancelación por voz confirmada');
+            else demoVirtual.cancel('DEMO virtual cancelada por voz');
+        }});
         demoVirtualUI={show(){if(!available()||demoVirtual.busy||demoObserver.busy)return;shown=true;select.replaceChildren(...demos.map(d=>opcion(d.id_demo,String(d.nombre))));status.textContent=demos.length?'Selecciona DEMO · virtual u observación WSS':'No hay DEMOS activas';this.paint();},paint(){
             if(demoVirtual.busy&&!available())demoVirtual.cancel('DEMO virtual interrumpida');
             if(demoObserver.busy&&!observeAvailable())demoObserver.cancel('WSS: observación interrumpida; solo visor detenido');
@@ -2125,6 +2139,7 @@ function inicializar() {
             const busy=demoVirtual.busy||demoObserver.busy||demoBank.busy;
             box.hidden=!shown;box.style.display=shown?'flex':'none';run.disabled=!available()||busy||!select.value;observe.disabled=!observeAvailable()||demoBank.blocked||busy||!select.value;select.disabled=busy;cancel.disabled=!busy;cancel.textContent=demoBank.busy?'Cancelar DEMO AWS':demoObserver.busy?'Detener visor (no AWS)':'Cancelar DEMO';
             consent.disabled=busy||demoBank.uncertain;execute.disabled=!bankAvailable()||demoBank.blocked||busy||!select.value||!consent.checked;
+            cancelVoice.paint();
         }};
         demoVirtualUI.fromVoice=({row,destination,until,session})=>{
             if(!Number.isFinite(until)||performance.now()>=until||!session||session!==token||!available()||vozPanel?.activo||vozPanel?.closing||demoVirtual.busy||demoObserver.busy||demoBank.blocked||!apiDisponible||ws?.readyState!==WebSocket.OPEN){registrar('Voz DEMO: transferencia rechazada; condiciones cambiaron');return false;}
