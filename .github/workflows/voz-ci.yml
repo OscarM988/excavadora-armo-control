@@ -38,7 +38,7 @@ jobs:
           cp -R voz/src voz/tests voz/control-panel.js "$work/voz/"
           cp -R js "$work/js"
           mkdir "$work/gemelo-digital"
-          cp gemelo-digital/demo-almacenada.mjs gemelo-digital/demo-wss.mjs "$work/gemelo-digital/"
+          cp gemelo-digital/demo-almacenada.mjs gemelo-digital/demo-wss.mjs gemelo-digital/demo-banco.mjs "$work/gemelo-digital/"
           printf '%s\n' '{"type":"module","private":true}' > "$work/package.json"
           cd "$work/voz"
           printf '%s\n' '{"type":"module","private":true}' > package.json
@@ -70,7 +70,7 @@ jobs:
             console.log('OK: timeout simulado, sin reintento');
           } finally {globalThis.fetch=blockedFetch;}
           JS
-          node --import ./no-network.mjs --test tests/banco-integrado.test.mjs tests/foco-banco.test.mjs tests/demo-virtual.test.mjs tests/demo-wss.test.mjs
+          node --import ./no-network.mjs --test tests/banco-integrado.test.mjs tests/foco-banco.test.mjs tests/demo-virtual.test.mjs tests/demo-wss.test.mjs tests/demo-banco.test.mjs
           # Las pruebas históricas de banco requieren habilitarlo únicamente
           # en la copia temporal. No se cambia ni publica el repositorio.
           node --input-type=module <<'JS'
