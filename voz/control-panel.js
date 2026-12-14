@@ -1,13 +1,14 @@
 import {AudioManager} from './src/audio-manager.js';
 import {interpret,validateProposal} from './src/ai-client.js';
+import {validateDemoProposal,resolveDemo,mayHandoff} from './src/demo-intent.mjs';
 import {CONFIG,CODES,MOVEMENTS} from './src/config.js';
 import {validateCatalog} from './src/api-client.js';
 import {CommandController} from './src/command-controller.js';
 
 // Voz virtual o BANCO temporal: el transporte se delega al coordinador de CONTROL. No operación física.
 export class ArmoVoicePanel {
- constructor({bar,eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online,cancelBank}) {
-  Object.assign(this,{eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online,cancelBank});
+ constructor({bar,eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online,cancelBank,loadDemos,demoReady,handoffDemo}) {
+  Object.assign(this,{eligible,token,catalog,view,onChange,log,mode,startBank,finishBank,sendBank,online,cancelBank,loadDemos,demoReady,handoffDemo});
   this.bank=null;this.closing=false;this.closeTask=null;
   this.activo=false; this.generation=0; this.blob=null; this.upload=null; this.proposal=null; this.moving=false;
   const button=this.button=document.createElement('button');button.type='button';button.className='armo-voice-toggle';button.textContent='🎙 Control por voz';button.disabled=true;button.setAttribute('aria-haspopup','dialog');bar.append(button);
@@ -17,6 +18,7 @@ export class ArmoVoicePanel {
   <p class="armo-voice-note" data-v="note">Solo gemelo digital. No se envían movimientos a AWS. Al enviar el audio, se transmite al proveedor seleccionado. Evita datos privados.</p>
   <div data-v="bankBar" hidden><p data-v="bankState" role="status"></p><button type="button" data-v="rearm">Habilitar banco</button></div>
   <label>Proveedor IA <select data-v="provider"><option value="gemini">Google Gemini</option><option value="groq">Groq · Whisper + JSON</option></select></label>
+  <label>Tipo de orden <select data-v="intent"><option value="movement">Movimiento / extras (1–13)</option><option value="demo-virtual">DEMO almacenada · virtual</option><option value="demo-bank">DEMO almacenada · preparar banco AWS</option></select></label>
   <canvas data-v="wave" width="420" height="48" aria-label="Onda de audio"></canvas>
   <p data-v="status" role="status" aria-live="polite">Micrófono inactivo</p>
   <div class="armo-voice-actions"><button type="button" data-v="record">Grabar (8 s)</button><button type="button" data-v="finish">Finalizar</button><button type="button" data-v="send">Enviar audio a IA</button><button type="button" data-v="cancelAudio">Cancelar audio</button></div>
@@ -38,6 +40,7 @@ export class ArmoVoicePanel {
   this.el('record').onclick=()=>{if(!this.activo||this.closing||!this.eligible()||this.moving||(this.bank&&(!this.bank.armed||!this.bank.benchReady||this.bank.busy||this.bank.active||this.bank.stopTask||this.bank.stopUncertain)))return;this.clearCapture();this.text('latency','Latencia IA: —');void this.audio.start();};
   this.el('finish').onclick=()=>this.audio.finish();this.el('send').onclick=()=>void this.sendAudio();
   this.el('cancelAudio').onclick=()=>{this.clearCapture();this.text('status','Audio descartado');};
+  this.el('intent').onchange=()=>{this.clearCapture();this.text('status','Tipo cambiado; graba nuevamente.');};
   this.el('provider').onchange=()=>{this.clearCapture();this.text('status','Proveedor cambiado; graba nuevamente.');};
   this.el('confirm').onclick=()=>this.confirm();this.el('cancel').onclick=()=>{this.clearCapture();this.text('event','Propuesta cancelada');};
   this.el('stop').onclick=()=>this.stop('DETENER directo, sin IA');
@@ -55,6 +58,7 @@ export class ArmoVoicePanel {
   const bank=this.bank,busy=!!this.upload||this.state!=='idle'||this.moving||!!(bank?.busy||bank?.active||bank?.stopTask),valid=this.activo&&!this.closing&&this.eligible();
   const ready=!bank||(bank.armed&&bank.benchReady&&!bank.stopUncertain),order=this.proposal?.p;
   this.button.disabled=!this.activo&&!this.eligible();this.el('record').disabled=!valid||busy||!ready;this.el('finish').disabled=this.state!=='recording';this.el('send').disabled=!valid||busy||!this.blob||!ready;this.el('provider').disabled=busy||this.closing;this.el('cancelAudio').disabled=this.moving||!!bank?.active||this.closing;this.el('cancel').disabled=this.moving||!!bank?.active||this.closing;
+  this.el('intent').disabled=busy||this.closing||!!bank||!this.demoReady?.();
   this.el('confirm').disabled=!valid||busy||!ready||!order||performance.now()>=this.proposal.until||(bank&&order.codigo===8);
   this.el('bankBar').hidden=!bank;this.el('rearm').disabled=!valid||!bank||bank.armed||busy||bank.stopUncertain;
   if(bank)this.text('bankState',bank.stopUncertain&&!bank.stopInFlight?'STOP incierto · cerrar y revisar; no rearmar':bank.busy?'Esperando HTTP/WSS…':!bank.armed?'Banco desarmado · habilítalo nuevamente':bank.benchReady?'Banco preparado · confirma cada propuesta':'Primero pulsa DETENER y verifica HTTP/WSS');
@@ -80,7 +84,7 @@ export class ArmoVoicePanel {
    return;
   }
   if(real&&!this.startBank()){this.log('Voz: banco no disponible; verifica DETENER manual y espera las solicitudes pendientes.');this.cancelBank('Banco no disponible');return;}
-  this.activo=true;
+  this.activo=true;this.el('intent').value='movement';
   if(real){
    this.bank=new CommandController({view:code=>{if(!this.view(code)&&code!==13)throw Error('Visor no disponible');},log:(kind,msg)=>{this.text('event',kind+' · '+msg);this.log('Voz '+kind+': '+msg);},paint:()=>this.paint(),token:this.token,catalog:()=>validateCatalog(this.catalog()),online:this.online,send:this.sendBank,benchAllowed:true,origin:'VOZ_CONTROL_BANCO'});
    this.dialog.querySelector('h2').textContent='Control por voz · BANCO REST/WSS';
@@ -93,11 +97,24 @@ export class ArmoVoicePanel {
  event(data){if(!this.bank)return;this.bank.event(data);if(data?.tipo==='movimiento_individual'&&Number(data.id_vehiculo)===CONFIG.vehicle&&data.movimiento?.origen!=='VOZ_CONTROL_BANCO'){this.bank.stopUncertain=true;if(!this.closing)void this.close('Evento de otro controlador; banco desarmado');}}
  invalidate(){clearTimeout(this.expiryTimer);this.proposal=null;this.text('expiry','Sin propuesta vigente');}
  clearCapture(){++this.generation;this.upload?.abort();this.upload=null;this.blob=null;this.audio.cancel();this.invalidate();this.text('code','Sin propuesta');this.text('json','Sin propuesta');this.paint();}
- async sendAudio(){if(!this.activo||this.closing||!this.eligible()||!this.blob||this.upload||this.moving||this.state!=='idle'||(this.bank&&(!this.bank.armed||!this.bank.benchReady||this.bank.busy||this.bank.active||this.bank.stopTask||this.bank.stopUncertain)))return;this.invalidate();const g=++this.generation,b=this.blob;this.blob=null;const ac=this.upload=new AbortController(),t=performance.now(),provider=this.el('provider').value;this.text('status','Interpretando audio…');this.paint();try{const p=validateProposal(await interpret(b,provider,this.token(),ac.signal));if(g!==this.generation||!this.activo||!this.eligible())return;const cat=validateCatalog(this.catalog());this.text('latency',`Latencia IA: ${Math.round(performance.now()-t)} ms`);this.text('json',JSON.stringify(p,null,2));this.text('code',p.valido?`${p.codigo} · ${CODES[p.codigo]} / ID ${cat.get(p.codigo).id}`:'Propuesta rechazada');this.text('status','Audio enviado al proveedor');if(p.valido&&this.bank&&p.codigo===8){this.text('event','DEMO por voz permanece virtual; no se envía al banco integrado.');}else if(p.valido){this.proposal={p,until:performance.now()+CONFIG.proposalMs};this.text('expiry','Confirma antes de 10 segundos');this.expiryTimer=setTimeout(()=>{this.invalidate();this.paint();},CONFIG.proposalMs);}this.log(`Voz ${provider}: ${p.valido?'propuesta '+p.codigo:'rechazada'}`);}catch(e){if(g!==this.generation)return;this.close('Error IA: '+e.message);this.log('Voz: '+e.message);}finally{if(g===this.generation){this.upload=null;this.paint();}}}
+ async sendAudio(){if(!this.activo||this.closing||!this.eligible()||!this.blob||this.upload||this.moving||this.state!=='idle'||(this.bank&&(!this.bank.armed||!this.bank.benchReady||this.bank.busy||this.bank.active||this.bank.stopTask||this.bank.stopUncertain)))return;this.invalidate();const g=++this.generation,b=this.blob;this.blob=null;const ac=this.upload=new AbortController(),t=performance.now(),provider=this.el('provider').value,destination=this.el('intent').value;this.text('status','Interpretando audio…');this.paint();try{const demo=destination!=='movement';if(demo&&(this.bank||!this.demoReady?.()))throw Error('DEMO no disponible en este modo');const raw=await interpret(b,provider,this.token(),ac.signal,demo?'demo':'movement');const p=demo?validateDemoProposal(raw):validateProposal(raw);if(g!==this.generation||!this.activo||!this.eligible())return;const cat=validateCatalog(this.catalog());this.text('latency',`Latencia IA: ${Math.round(performance.now()-t)} ms`);this.text('json',JSON.stringify(p,null,2));this.text('code',p.valido?(demo?(p.accion==='ejecutar'?`DEMO almacenada / ID ${p.id_demo}`:'Propuesta de cancelación'):`${p.codigo} · ${CODES[p.codigo]} / ID ${cat.get(p.codigo).id}`):'Propuesta rechazada');this.text('status','Audio enviado al proveedor');if(demo&&p.valido&&p.accion==='cancelar'){this.text('event','No hay DEMO propia activa. Durante una DEMO usa DETENER directo.');}else if(p.valido&&this.bank&&p.codigo===8){this.text('event','DEMO por voz permanece virtual; no se envía al banco integrado.');}else if(p.valido){this.proposal={p,destination,until:performance.now()+CONFIG.proposalMs};this.text('expiry','Confirma antes de 10 segundos');this.expiryTimer=setTimeout(()=>{this.invalidate();this.paint();},CONFIG.proposalMs);}this.log(`Voz ${provider}: ${p.valido?'propuesta '+(demo?'DEMO '+(p.id_demo??p.accion):p.codigo):'rechazada'}`);}catch(e){if(g!==this.generation)return;this.close('Error IA: '+e.message);this.log('Voz: '+e.message);}finally{if(g===this.generation){this.upload=null;this.paint();}}}
  async confirm(){
   const item=this.proposal;this.invalidate();
   if(!item||performance.now()>=item.until||!this.activo||this.closing||!this.eligible()||this.moving||this.upload||this.state!=='idle'){this.paint();return;}
   try{validateCatalog(this.catalog());}catch{void this.close('Catálogo no disponible');return;}
+  if(item.destination&&item.destination!=='movement'){
+   if(this.bank||!this.demoReady?.()||this.el('intent').value!==item.destination){this.paint();return;}
+   const g=this.generation,session=this.token();this.moving=true;this.paint();
+   try{
+    const p=validateDemoProposal(item.p);if(!p.valido||p.accion!=='ejecutar')return;
+    const row=resolveDemo(p.id_demo,await this.loadDemos(),CONFIG.vehicle);
+    if(g!==this.generation||!this.activo||this.closing||!this.eligible()||!document.hasFocus()||document.hidden||!mayHandoff({until:item.until,now:performance.now(),session,currentSession:this.token(),available:!!this.demoReady?.(),destination:item.destination}))return;
+    this.log('Voz: confirmación DEMO '+row.id_demo+' · '+item.destination);
+    this.moving=false;await this.close('Transferencia DEMO confirmada');
+    this.handoffDemo({row,destination:item.destination,until:item.until,session});
+   }catch(e){this.log('Voz DEMO: '+e.message);if(this.activo)this.text('event','DEMO no iniciada: '+e.message);}
+   finally{if(g===this.generation){this.moving=false;this.paint();}}return;
+  }
   const p=validateProposal(item.p);
   if(this.bank){if(!this.bank.armed||!this.bank.benchReady||this.bank.busy||this.bank.active||this.bank.stopTask||p.codigo===8){this.paint();return;}this.bank.offer(p);await this.bank.confirm();this.paint();return;}
   if(p.codigo===13){await this.stop('DETENER confirmado');return;}

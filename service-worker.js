@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "armoiot-pwa-v14";
+const CACHE = "armoiot-pwa-v15";
 
 const ARCHIVOS = [
     "./",

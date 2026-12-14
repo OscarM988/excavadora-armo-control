@@ -2126,6 +2126,15 @@ function inicializar() {
             box.hidden=!shown;box.style.display=shown?'flex':'none';run.disabled=!available()||busy||!select.value;observe.disabled=!observeAvailable()||demoBank.blocked||busy||!select.value;select.disabled=busy;cancel.disabled=!busy;cancel.textContent=demoBank.busy?'Cancelar DEMO AWS':demoObserver.busy?'Detener visor (no AWS)':'Cancelar DEMO';
             consent.disabled=busy||demoBank.uncertain;execute.disabled=!bankAvailable()||demoBank.blocked||busy||!select.value||!consent.checked;
         }};
+        demoVirtualUI.fromVoice=({row,destination,until,session})=>{
+            if(!Number.isFinite(until)||performance.now()>=until||!session||session!==token||!available()||vozPanel?.activo||vozPanel?.closing||demoVirtual.busy||demoObserver.busy||demoBank.blocked||!apiDisponible||ws?.readyState!==WebSocket.OPEN){registrar('Voz DEMO: transferencia rechazada; condiciones cambiaron');return false;}
+            const current=demos.filter(d=>Number(d.id_demo)===row.id_demo&&Number(d.activo)===1&&Number(d.id_vehiculo)===CONFIG.VEHICULO&&d.nombre===row.nombre);
+            if(current.length!==1||!['demo-virtual','demo-bank'].includes(destination)){registrar('Voz DEMO: catálogo cambió; actualizar sesión');return false;}
+            demoVirtualUI.show();select.value=String(row.id_demo);consent.checked=false;demoVirtualUI.paint();
+            if(!shown||Number(select.value)!==row.id_demo)return false;
+            if(destination==='demo-virtual'){void demoVirtual.start(row.id_demo);return true;}
+            shared.status('Voz: DEMO seleccionada · confirma hardware desconectado y pulsa Ejecutar DEMO en AWS · banco');return true;
+        };
         const selected=()=>{const id=Number(select.value);return demos.some(d=>Number(d.id_demo)===id)?id:0;};
         consent.onchange=()=>demoVirtualUI.paint();select.onchange=()=>{consent.checked=false;demoVirtualUI.paint();};run.onclick=()=>{const id=selected();if(id&&available()&&!demoObserver.busy)void demoVirtual.start(id);};
         observe.onclick=()=>{const id=selected();if(id&&observeAvailable()&&!demoVirtual.busy&&!demoBank.blocked)void demoObserver.arm(id);};
@@ -2155,6 +2164,9 @@ function inicializar() {
                 return gemeloPanel.mode === 'virtual' && gemeloListo();
             };
             vozPanel = new ArmoVoicePanel({
+                loadDemos: () => consultarLista("/demos/vehiculo/"+CONFIG.VEHICULO),
+                demoReady: () => Boolean(demoVirtualUI?.fromVoice && !armado && !demoBank?.blocked && !demoObserver?.busy && !demoVirtual?.busy),
+                handoffDemo: data => demoVirtualUI?.fromVoice(data),
                 bar: gemeloPanel.button.parentElement,
                 eligible,
                 mode: () => armado ? 'bench' : 'virtual',

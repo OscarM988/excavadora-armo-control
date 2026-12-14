@@ -70,7 +70,7 @@ jobs:
             console.log('OK: timeout simulado, sin reintento');
           } finally {globalThis.fetch=blockedFetch;}
           JS
-          node --import ./no-network.mjs --test tests/banco-integrado.test.mjs tests/foco-banco.test.mjs tests/demo-virtual.test.mjs tests/demo-wss.test.mjs tests/demo-banco.test.mjs
+          node --import ./no-network.mjs --test tests/banco-integrado.test.mjs tests/foco-banco.test.mjs tests/demo-virtual.test.mjs tests/demo-wss.test.mjs tests/demo-banco.test.mjs tests/demo-voz.test.mjs
           # Las pruebas históricas de banco requieren habilitarlo únicamente
           # en la copia temporal. No se cambia ni publica el repositorio.
           node --input-type=module <<'JS'
