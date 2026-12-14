@@ -139,7 +139,7 @@ function esperarParadaJoystick({vigente,estado,ejecutar,avisar,reloj=()=>perform
     revisar();
 }
 let espejoEsperado = null, espejoDesde = 0, espejoUltimo = 0;
-function limpiarEspejo(){ demoVirtual?.cancel(); espejoEsperado = null; gemeloPanel?.stop(); }
+function limpiarEspejo(){ try { demoVirtual?.cancel(); } finally { espejoEsperado = null; gemeloPanel?.stop(); } }
 function reflejarWSS(datos){
     if (vozPanel?.bank) { vozPanel.event(datos); return; }
     if (!gemeloActivo() || !gemeloPanel.listo || !armado || !sesionActiva() || Number(datos.id_vehiculo) !== CONFIG.VEHICULO) return;

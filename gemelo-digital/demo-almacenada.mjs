@@ -15,11 +15,11 @@ export function validateSequence(rows, catalog) {
  return Object.freeze(steps);
 }
 export class StoredDemo {
- constructor({available,load,catalog,send,stop,changed=()=>{},status=()=>{},schedule=setTimeout,unschedule=clearTimeout}){Object.assign(this,{available,load,catalog,send,stop,changed,status,schedule,unschedule});this.busy=false;this.generation=0;}
+ constructor({available,load,catalog,send,stop,changed=()=>{},status=()=>{},schedule=(fn,ms)=>globalThis.setTimeout(fn,ms),unschedule=id=>globalThis.clearTimeout(id)}){Object.assign(this,{available,load,catalog,send,stop,changed,status,schedule,unschedule});this.busy=false;this.generation=0;}
  async start(id){
   if(this.busy||!this.available()||!Number.isSafeInteger(id)||id<1)return false;
-  const gen=++this.generation;this.busy=true;this.status('Consultando secuencia…');this.changed();
-  try{const rows=await this.load(id);if(gen!==this.generation)return false;if(!this.available())throw Error('Visor no disponible');const steps=validateSequence(rows,this.catalog());this.steps=steps;this.index=0;this.next(gen);return this.busy;}
+  const gen=++this.generation;this.busy=true;
+  try{this.status('Consultando secuencia…');this.changed();const rows=await this.load(id);if(gen!==this.generation)return false;if(!this.available())throw Error('Visor no disponible');const steps=validateSequence(rows,this.catalog());this.steps=steps;this.index=0;this.next(gen);return this.busy;}
   catch(e){if(gen===this.generation)this.cancel('DEMO virtual: '+e.message);return false;}
  }
  next(gen){
@@ -30,12 +30,21 @@ export class StoredDemo {
   if(!this.send('demo-step',{code:s.codigo,duration:s.duracion_ms})){this.cancel('Visor no disponible');return;}
   this.timer=this.schedule(()=>{
    if(gen!==this.generation||!this.busy)return;
-   if(!this.available()||!this.send('demo-pause',13)){this.cancel('DEMO virtual interrumpida');return;}
-   this.timer=this.schedule(()=>this.next(gen),s.pausa_ms);
+   try{
+    if(!this.available()||!this.send('demo-pause',13)){this.cancel('DEMO virtual interrumpida');return;}
+    this.timer=this.schedule(()=>{
+     if(gen!==this.generation||!this.busy)return;
+     try{this.next(gen);}catch(e){this.cancel('DEMO virtual: '+e.message);}
+    },s.pausa_ms);
+   }catch(e){this.cancel('DEMO virtual: '+e.message);}
   },s.duracion_ms);
  }
  cancel(reason='DEMO virtual cancelada'){
   if(!this.busy)return;
-  ++this.generation;this.unschedule(this.timer);this.busy=false;this.steps=null;this.stop();this.status(reason);this.changed();
+  ++this.generation;const timer=this.timer;this.timer=undefined;this.busy=false;this.steps=null;
+  // Invalidate first: even a failure clearing a timer cannot replay a step.
+  try{if(timer!==undefined)this.unschedule(timer);}catch(e){reason+=' · error al liberar temporizador: '+e.message;}
+  try{if(this.stop()===false)reason+=' · visor no disponible';}catch(e){reason+=' · error de visor: '+e.message;}
+  try{this.status(reason);}finally{this.changed();}
  }
 }
