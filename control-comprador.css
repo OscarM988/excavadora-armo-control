@@ -9,18 +9,24 @@
 #pantallaControl .armo-sensor-tools .armo-sensor-stop{background:#b91c1c;color:white}
 #pantallaControl .armo-sensor-status{font-size:11px;color:#475569;flex-basis:100%;line-height:1.15;overflow-wrap:anywhere}
 #pantallaControl :is(.armo-sensor-workspace,.armo-sensor-frame)[hidden],#pantallaControl .armo-sensor-tools [hidden]{display:none!important}
-#pantallaControl .panel.armo-sensors-active.vista-activa{display:flex;flex:1 1 0;min-height:0;overflow:hidden!important;justify-content:flex-start!important;gap:3px;padding:5px}
+#pantallaControl .panel.armo-sensors-active.vista-activa{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-rows:auto minmax(0,1fr);flex:1 1 0;min-height:0;overflow:hidden!important;gap:5px;padding:5px}
 #pantallaControl .armo-sensors-active > h2,#pantallaControl .armo-sensors-active > .armo-gemelo-bar,#pantallaControl .armo-sensors-active > div:has(>select[aria-label="DEMO almacenada"]),#pantallaControl .armo-sensors-active .zona-controles-principales{display:none!important}
-#pantallaControl .armo-sensor-workspace{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-rows:minmax(0,1fr);flex:1 1 0;gap:5px;min-width:0;min-height:0;overflow:hidden}
-#pantallaControl .armo-sensor-workspace .armo-gemelo-box,#pantallaControl .armo-sensor-frame{min-height:0;max-height:none;min-width:0;overflow:hidden;border:1px solid #c7d8e5;border-radius:8px;background:white}
+#pantallaControl .armo-sensors-active > .armo-sensor-tools{grid-column:1/-1;grid-row:1}
+#pantallaControl .armo-sensors-active > .armo-gemelo-box{grid-column:1;grid-row:2;min-height:0;max-height:none;min-width:0;height:100%}
+#pantallaControl .armo-sensor-workspace{grid-column:2;grid-row:2;display:grid;grid-template-rows:minmax(0,1fr);min-width:0;min-height:0;overflow:hidden}
+#pantallaControl .armo-sensors-active > .armo-gemelo-box,#pantallaControl .armo-sensor-frame{min-height:0;max-height:none;min-width:0;overflow:hidden;border:1px solid #c7d8e5;border-radius:8px;background:white}
 #pantallaControl .armo-sensor-workspace iframe{display:block;width:100%;height:100%;min-height:0;border:0}
-#pantallaControl .armo-sensor-workspace.armo-focus-sensor{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-#pantallaControl .armo-focus-sensor .armo-gemelo-box{display:none!important}
+#pantallaControl .armo-sensors-active:has(.armo-focus-sensor){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+#pantallaControl .armo-sensors-active:has(.armo-focus-sensor) > .armo-gemelo-box{display:none!important}
+#pantallaControl .armo-sensors-active > .armo-focus-sensor{grid-column:1/-1;grid-row:2}
 body:has(#pantallaControl .armo-sensors-active.vista-activa),body:has(#pantallaControl .armo-sensors-active.vista-activa)>#pantallaControl{overflow:hidden!important;min-height:0}
 #pantallaControl:has(.armo-sensors-active.vista-activa) > footer.pie{display:none!important}
 #pantallaControl:has(.armo-sensors-active.vista-activa) .encabezado p{display:none}
 @media(max-width:650px) and (orientation:portrait){
- #pantallaControl .armo-sensor-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,.32fr) minmax(0,1fr)}
+ #pantallaControl .panel.armo-sensors-active.vista-activa{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,.32fr) minmax(0,1fr)}
+ #pantallaControl .armo-sensors-active > .armo-sensor-workspace{grid-column:1;grid-row:3}
+ #pantallaControl .armo-sensors-active.vista-activa:has(.armo-focus-sensor){grid-template-rows:auto minmax(0,1fr)}
+ #pantallaControl .armo-sensors-active > .armo-focus-sensor{grid-row:2}
  #pantallaControl .armo-sensor-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #pantallaControl .armo-sensor-status{grid-column:1/-1}
 }
