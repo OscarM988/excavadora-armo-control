@@ -597,9 +597,9 @@ function pintarControles() {
         if (UI.seguridad) UI.seguridad.textContent = "Simulación local; REST bloqueado.";
     } else if (gemeloActivo() && armado) {
         if (extras[3]) extras[3].disabled = true;
-        if (leyenda) leyenda.textContent = "REAL + GEMELO · Pose estimada por WSS";
-        if (controlAviso) controlAviso.textContent = "REST activo · WSS no confirma movimiento físico";
-        if (UI.seguridad) UI.seguridad.textContent = "Control real habilitado manualmente; pose estimada, no telemetría.";
+        if (leyenda) leyenda.textContent = "REAL + GEMELO · Pose estimada por ACK";
+        if (controlAviso) controlAviso.textContent = "V20 activo · ACK no confirma movimiento físico";
+        if (UI.seguridad) UI.seguridad.textContent = "Control V20 autorizado por servidor; pose estimada por ACK, no telemetría.";
     }
     if (vozPanel?.activo) {
         extras.forEach(b => { b.disabled = true; });
@@ -736,7 +736,7 @@ function crearCoordinadorV20(){
                 try{
                     const seq=r.sec+1;
                     const d=await postCompradorV20(rutaV20+'renovar',{identificador:r.id,secuencia:seq,codigo_comando:r.codigo},r.jwt,400);
-                    if(!vigente())return;
+                    if(!vigente()){fallar();return;}
                     if(!verificarAck(d,seq))throw Error('ACK inválido');
                     r.sec=seq;
                     r.timer=setTimeout(renovar,Math.max(0,200-(performance.now()-inicio)));
@@ -744,18 +744,19 @@ function crearCoordinadorV20(){
             };
             void(async()=>{
                 try{
+                    const inicioConsulta=performance.now();
                     const estado=await compradorGET(rutaV20+'estado',r.jwt);
-                    if(!vigente())return;
+                    if(!vigente() || performance.now()-inicioConsulta>450){fallar();return;}
                     if(!estadoV20Disponible(estado))throw Error('No disponible');
                     const id_pulsacion=crypto.randomUUID();
                     const solicitud={codigo_comando:r.codigo,id_pulsacion};
                     const t=await postCompradorV20(rutaV20+'permiso-inicio',solicitud,r.jwt,400);
-                    if(!vigente())return;
+                    if(!vigente()){fallar();return;}
                     if(t?.confirmacion_fisica!==false || t.id_pulsacion!==id_pulsacion || t.codigo_comando!==r.codigo ||
                         !/^[a-f0-9]{32}$/.test(t.ticket_inicio||''))throw Error('Ticket inválido');
                     r.intento=true;
                     const d=await postCompradorV20(rutaV20+'iniciar',{...solicitud,ticket_inicio:t.ticket_inicio},r.jwt,500);
-                    if(!vigente())return;
+                    if(!vigente()){fallar();return;}
                     if(!verificarAck(d,0) || d.renovacion_ms!==200)throw Error('ACK inválido');
                     r.id=d.identificador;
                     gemeloPanel?.send('real-move',r.codigo);
