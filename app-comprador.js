@@ -244,6 +244,7 @@ function configurarNavegacion() {
     }
 
     paneles[1].classList.add("seguridad-armo");
+    for (const i of [3,4]) { paneles[i].dataset.vista = "redundante"; paneles[i].hidden = true; }
 
     franjaSegura = document.createElement("div");
     franjaSegura.className = "aviso-seguro";
