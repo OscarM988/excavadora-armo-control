@@ -100,6 +100,8 @@ let demoActiva = false;
 let operacionDemo = false;
 
 let armado = false;
+let v20Disponible = false, v20Consultando = false;
+let v20EstadoUI = null;
 let extraEnCurso = false;
 let controlJoystick = null;
 let gemeloPanel = null;
@@ -116,20 +118,8 @@ const gemeloVirtual = () => gemeloActivo() && !armado;
 // La entrada virtual no depende de la cola REST. La activación REAL sí.
 const entradaVirtualLista = () => Boolean(!sensorDock?.active && !demoBank?.blocked && !demoObserver?.busy && !demoVirtual?.busy && gemeloVirtual() && gemeloPanel.listo && sesionActiva() && !demoActiva && !operacionDemo);
 let paradaJoystickReal = null;
-function solicitarParadaJoystick(){
-    if(!gemeloActivo() || !armado) return coordinador.detener({forzar:true});
-    if(paradaJoystickReal && coordinador.detencionEnCurso) return coordinador.detencionEnCurso;
-    const registro={resultado:null,visto:false};
-    paradaJoystickReal=registro;
-    const promesa=coordinador.detener({forzar:true});
-    void promesa.then(ok=>{registro.resultado=ok===true;},()=>{registro.resultado=false;});
-    return promesa;
-}
-function estadoParadaJoystick(){
-    if(!paradaJoystickReal) return coordinador?.detencionEnCurso?'espera':'listo';
-    if(paradaJoystickReal.resultado===false)return 'fallo';
-    return paradaJoystickReal.resultado===true && paradaJoystickReal.visto && !coordinador?.detencionEnCurso && !coordinador?.enviando ? 'listo':'espera';
-}
+function solicitarParadaJoystick(){return coordinador.detener({forzar:true});}
+function estadoParadaJoystick(){return coordinador?.detencionEnCurso?'espera':'listo';}
 function esperarParadaJoystick({vigente,estado,ejecutar,avisar,reloj=()=>performance.now(),programar=(fn,ms)=>setTimeout(fn,ms),limite=700}) {
     const hasta=reloj()+limite;
     function revisar(){
@@ -282,6 +272,7 @@ function configurarNavegacion() {
             paneles[indice].dataset.vista = nombre;
 
             boton.addEventListener("click", () => {
+                if(armado && posicion!==0)desarmar("Cambio de pestaña");
                 vistas.forEach(([, i], j) => {
                     paneles[i].classList.toggle(
                         "vista-activa",
@@ -351,6 +342,7 @@ function configurarNavegacion() {
     estadoFisico.className = 'armo-comprador-note';
     estadoFisico.setAttribute('role','status');
     estadoFisico.textContent = 'REAL pendiente · sin órdenes REST';
+    v20EstadoUI = estadoFisico;
     revisarFisico.addEventListener('click', async () => {
         if (!sesionActiva() || revisarFisico.disabled) return;
         const sesion = token;
@@ -361,17 +353,19 @@ function configurarNavegacion() {
             if (sesion !== token || !sesionActiva()) return;
             if (d?.version !== 'V20' || Number(d.id_vehiculo) !== 1 ||
                 !['habilitado','vigilancia_activa','sesion_autorizada','bloqueado','disponible'].every(k => typeof d[k] === 'boolean')) throw Error('Respuesta V20 no válida');
+            v20Disponible = d.disponible === true && d.habilitado === true && d.vigilancia_activa === true && d.sesion_autorizada === true && d.bloqueado === false && d.estado_control?.estado === 'INACTIVO';
             const razones = [];
             if (!d.habilitado) razones.push('control continuo deshabilitado');
             if (!d.vigilancia_activa) razones.push('vigilancia inactiva');
             if (!d.sesion_autorizada) razones.push('sesión no autorizada');
             if (d.bloqueado) razones.push('bloqueo de seguridad');
             if (!d.disponible && !razones.length) razones.push('no disponible');
-            estadoFisico.textContent = razones.length ? 'V20: '+razones.join(' · ') : 'V20 disponible según servidor · transporte físico aún pendiente';
+            estadoFisico.textContent = razones.length ? 'V20: '+razones.join(' · ') : 'V20 disponible según servidor · requiere activación manual';
             registrar(estadoFisico.textContent);
         } catch (e) {
+            v20Disponible = false;
             if (sesion === token && sesionActiva()) estadoFisico.textContent = 'V20 sin verificar: '+e.message;
-        } finally { revisarFisico.disabled = false; }
+        } finally { revisarFisico.disabled = false; pintarControles(); }
     });
     // Parada real independiente de la autorización de movimiento V20.
     // Sólo código 13; nunca habilita ni transmite movimientos.
@@ -385,6 +379,7 @@ function configurarNavegacion() {
     estadoParadaReal.textContent = 'Parada lógica por red; no sustituye el corte eléctrico.';
     pararReal.addEventListener('click', async () => {
         if (pararReal.disabled) return;
+        if (armado) { desarmar('STOP solicitado desde el panel'); estadoParadaReal.textContent='STOP solicitado; revisa el monitor de eventos y usa el corte físico si no se confirma.'; return; }
         if (!sesionActiva()) {
             estadoParadaReal.textContent = 'STOP no enviado: sesión vencida. Usa el corte físico.';
             return;
@@ -624,7 +619,13 @@ function pintarControles() {
         if(leyenda)leyenda.textContent=demoBank.uncertain?'BANCO DEMO INCIERTO · REST manual bloqueado':(demoBank.run?.mode==='shadow'?'BANCO DEMO AWS · SOMBRA DECLARADA · REST manual bloqueado':'BANCO DEMO AWS · REST manual bloqueado · SIN HARDWARE');
         if(controlAviso)controlAviso.textContent='Solo banco de comunicaciones; pose estimada';
     }
-    if(botonArmar){botonArmar.disabled=true;botonArmar.hidden=false;botonArmar.textContent="Habilitar REAL + gemelo";botonArmar.title="Transporte físico pendiente de integración y validación";}
+    if (armado) { extras.forEach(b=>b.disabled=true); UI.btnDemo.disabled=true; UI.btnCancelar.disabled=true; }
+    if(botonArmar){
+        botonArmar.hidden=false;
+        botonArmar.disabled=v20Consultando || (!armado && !(v20Disponible && puedeArmarV20()));
+        botonArmar.textContent=armado?"Bloquear REAL + gemelo":"Habilitar REAL + gemelo";
+        botonArmar.title=armado?"Desarmar y solicitar STOP":"Disponible solo si AWS autoriza V20";
+    }
     demoVirtualUI?.paint();
     vozPanel?.sync();
     sensorDock?.sync();
@@ -640,6 +641,7 @@ function desarmar(motivo = "") {
     const estabaArmado = armado && !eraBancoVoz;
 
     armado = false;
+    v20Disponible = false;
     extraEnCurso = false;
     controlJoystick = null;
 
@@ -659,13 +661,143 @@ function desarmar(motivo = "") {
    ACTIVACIÓN MANUAL DEL CONTROL
    ========================================== */
 
-async function alternarControl(){registrar('Control físico no habilitado en esta versión del comprador.');}
+// Cliente V20: sólo usa el contrato autenticado; no modifica guardas AWS.
+const rutaV20 = '/usuario/vehiculos/1/control-continuo/';
+const mapaCodigoV20 = Object.freeze({direccion:{arriba:1,abajo:2,izquierda:3,derecha:4},brazo:{arriba:10,abajo:9,izquierda:11,derecha:12}});
+function puedeArmarV20(){
+    return Boolean(sesionActiva() && !finalizando && apiDisponible && navigator.onLine &&
+        !document.hidden && document.hasFocus() && ws?.readyState===WebSocket.OPEN &&
+        gemeloPanel?.activo && gemeloPanel?.listo && gemeloPanel.panel?.classList.contains('vista-activa') &&
+        coordinador?.catalogoListo && !coordinador?.enviando && !coordinador?.detencionEnCurso &&
+        !controlJoystick && !extraEnCurso && !vozPanel?.activo && !vozPanel?.bank && !bloqueoVozIncierto &&
+        !sensorDock?.active && !demoActiva && !operacionDemo && !demoVirtual?.busy && !demoObserver?.busy && !demoBank?.blocked);
+}
+function estadoV20Disponible(d){
+    return d?.version==='V20' && d.id_vehiculo===1 && d.disponible===true && d.habilitado===true &&
+        d.vigilancia_activa===true && d.sesion_autorizada===true && d.bloqueado===false &&
+        d.estado_control?.estado==='INACTIVO';
+}
+async function postCompradorV20(path,body,jwt,timeoutMs=500,keepalive=false){
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),timeoutMs);
+    try {
+        const r=await fetch(CONFIG.API_URL+'/v43'+path,{method:'POST',
+            headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+jwt},
+            body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:ac.signal,keepalive});
+        if(!r.ok)throw Error('HTTP '+r.status);
+        return await r.json();
+    } finally {clearTimeout(timer);}
+}
+async function alternarControl(){
+    if(armado){desarmar('Control REAL desarmado por el comprador');return;}
+    if(v20Consultando || !v20Disponible || !puedeArmarV20())return;
+    v20Consultando=true;const sesion=token;
+    pintarControles();
+    try{
+        const d=await compradorGET(rutaV20+'estado',sesion);
+        if(sesion!==token || !puedeArmarV20() || !estadoV20Disponible(d))throw Error('AWS no autoriza movimiento V20');
+        armado=true;paradaJoystickReal=null;
+        v20EstadoUI.textContent='REAL autorizado por AWS · mantén pulsado; pose estimada por ACK';
+        registrar('Control manual V20 autorizado; confirmación física no disponible');
+    }catch(e){v20Disponible=false;armado=false;v20EstadoUI.textContent='REAL bloqueado: '+e.message;}
+    finally{v20Consultando=false;pintarControles();}
+}
+function crearCoordinadorV20(){
+    let run=null, stopping=null, demo=false;
+    const c={
+        catalogoListo:false,
+        get habilitado(){return armado && !demo;},
+        get enviando(){return Boolean(run);},
+        get detencionEnCurso(){return stopping;},
+        cargarCatalogo(rows){this.catalogoListo=rows.length===13 && rows.some(x=>x.codigo===13 && x.nombre.trim().toUpperCase()==='DETENER');},
+        bloquear(){if(run){run.cancelado=true;clearTimeout(run.timer);}},
+        establecerDemoActiva(v){demo=Boolean(v);if(demo&&armado)desarmar('DEMO excluye control manual V20');},
+        finalizarBancoVoz(){},
+        puedeBancoVoz(){return false;},
+        extra(){return Promise.resolve(false);},
+        mover(tipo,dir){
+            const codigo=mapaCodigoV20[tipo]?.[dir];
+            if(!codigo || run || stopping || !armado || demo || controlJoystick!==tipo ||
+                !catalogo.some(x=>Number(x.codigo)===codigo && String(x.nombre).trim().toUpperCase()===MAPA_DIRECCIONES[tipo][dir] && Number(x.activo)===1))return false;
+            const r={jwt:token,codigo,tipo,dir,cancelado:false,timer:null,id:null,sec:0,intento:false};
+            run=r;
+            const vigente=()=>run===r && !r.cancelado && armado && !demo && token===r.jwt && sesionActiva() &&
+                !document.hidden && document.hasFocus() && navigator.onLine && apiDisponible && !finalizando &&
+                ws?.readyState===WebSocket.OPEN && gemeloPanel?.activo && gemeloPanel?.listo &&
+                gemeloPanel.panel?.classList.contains('vista-activa') && controlJoystick===r.tipo;
+            const verificarAck=(d,seq)=>d?.confirmacion_fisica===false && d.secuencia===seq &&
+                /^[a-f0-9]{32}$/.test(d.identificador||'') && (!r.id||d.identificador===r.id) &&
+                d.resultado?.id_vehiculo===1 && d.resultado?.codigo===r.codigo && d.resultado?.secuencia===seq &&
+                d.resultado?.identificador===d.identificador && d.resultado?.publicado===true &&
+                d.resultado?.acuse_esp8266===true && d.resultado?.confirmacion_fisica===false;
+            const fallar=()=>{if(run===r){registrar('V20 interrumpido: detener y consultar autorización');desarmar('Control V20 interrumpido');}};
+            const renovar=async()=>{
+                if(!vigente()){fallar();return;}
+                const inicio=performance.now();
+                try{
+                    const seq=r.sec+1;
+                    const d=await postCompradorV20(rutaV20+'renovar',{identificador:r.id,secuencia:seq,codigo_comando:r.codigo},r.jwt,400);
+                    if(!vigente())return;
+                    if(!verificarAck(d,seq))throw Error('ACK inválido');
+                    r.sec=seq;
+                    r.timer=setTimeout(renovar,Math.max(0,200-(performance.now()-inicio)));
+                }catch{fallar();}
+            };
+            void(async()=>{
+                try{
+                    const estado=await compradorGET(rutaV20+'estado',r.jwt);
+                    if(!vigente())return;
+                    if(!estadoV20Disponible(estado))throw Error('No disponible');
+                    const id_pulsacion=crypto.randomUUID();
+                    const solicitud={codigo_comando:r.codigo,id_pulsacion};
+                    const t=await postCompradorV20(rutaV20+'permiso-inicio',solicitud,r.jwt,400);
+                    if(!vigente())return;
+                    if(t?.confirmacion_fisica!==false || t.id_pulsacion!==id_pulsacion || t.codigo_comando!==r.codigo ||
+                        !/^[a-f0-9]{32}$/.test(t.ticket_inicio||''))throw Error('Ticket inválido');
+                    r.intento=true;
+                    const d=await postCompradorV20(rutaV20+'iniciar',{...solicitud,ticket_inicio:t.ticket_inicio},r.jwt,500);
+                    if(!vigente())return;
+                    if(!verificarAck(d,0) || d.renovacion_ms!==200)throw Error('ACK inválido');
+                    r.id=d.identificador;
+                    gemeloPanel?.send('real-move',r.codigo);
+                    r.timer=setTimeout(renovar,0);
+                }catch{fallar();}
+            })();
+            return true;
+        },
+        detener(){
+            if(stopping)return stopping;
+            const r=run;run=null;
+            if(r){r.cancelado=true;clearTimeout(r.timer);}
+            gemeloPanel?.stop();
+            const jwt=r?.jwt||token;
+            if(!jwt)return Promise.resolve(false);
+            stopping=(async()=>{
+                try{
+                    if(r?.id)void postCompradorV20(rutaV20+'cancelar',{identificador:r.id},jwt,1000,true).catch(()=>{});
+                    const d=await postCompradorV20('/usuario/vehiculos/1/ejecutar-comando',{codigo_comando:13,duracion_ms:1},jwt,6000,true);
+                    if(d?.ejecutado!==true || d?.acuse_esp8266!==true || d?.confirmacion_fisica!==false ||
+                        d.resultado?.id_vehiculo!==1 || d.resultado?.codigo!==13 || d.resultado?.acuse_esp8266!==true ||
+                        d.resultado?.salidas_ordenadas_apagadas!==true || d.resultado?.confirmacion_fisica!==false)throw Error('STOP no confirmado');
+                    registrar('STOP ACK recibido · parada eléctrica no confirmada');
+                    return true;
+                }catch{
+                    armado=false;v20Disponible=false;controlJoystick=null;
+                    if(v20EstadoUI)v20EstadoUI.textContent='STOP no confirmado: usa el corte físico.';
+                    registrar('STOP no confirmado: corta alimentación del vehículo.');
+                    return false;
+                }finally{stopping=null;pintarControles();}
+            })();
+            return stopping;
+        }
+    };
+    return c;
+}
 
 /* ==========================================
    CARGA DE MÓDULOS ES6
    ========================================== */
 
-async function cargarModulos(){coordinador={catalogoListo:false,cargarCatalogo(rows){this.catalogoListo=rows.length===13&&rows.some(c=>c.codigo===13&&c.nombre.trim().toUpperCase()==='DETENER');},bloquear(){},establecerDemoActiva(){}};if(catalogo.length)coordinador.cargarCatalogo(catalogo);pintarControles();}
+async function cargarModulos(){modulos={v20:true};coordinador=crearCoordinadorV20();if(catalogo.length)coordinador.cargarCatalogo(catalogo);pintarControles();}
 
 /* ==========================================
    CONTROL DE LOS DOS JOYSTICKS
@@ -754,6 +886,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
             return;
         }
 
+        if(huboMovimiento){paradaSolicitada=true;void solicitarParadaJoystick();if(salida)salida.textContent='Cambio de dirección: suelta y vuelve a pulsar';return;}
         const enviar = () => {
             if (gemeloActivo()) {
                 if (estadoParadaJoystick() === 'listo') paradaJoystickReal = null;
@@ -847,6 +980,7 @@ function instalarControlJoystick(id, tipo, idSalida) {
         ++turnoGesto;
         controlJoystick = tipo;
         puntero = ev.pointerId;
+        if(armado){try{zona.setPointerCapture(ev.pointerId);}catch{soltar();return;}}
 
         ultima = "neutral";
         huboMovimiento = false;
@@ -913,6 +1047,8 @@ function instalarControlJoystick(id, tipo, idSalida) {
     });
 
     window.addEventListener("blur", soltar);
+    window.addEventListener("pointerup",ev=>{if(ev.pointerId===puntero)soltar();});
+    window.addEventListener("pointercancel",ev=>{if(ev.pointerId===puntero)soltar();});
 
     document.addEventListener(
         "visibilitychange",
@@ -1009,7 +1145,7 @@ function instalarExtras() {
    DETENER
    ========================================== */
 
-async function detenerAhora(){sensorDock?.close('DETENER');demoVirtual?.cancel();gemeloPanel?.stop();}
+async function detenerAhora(){sensorDock?.close('DETENER');demoVirtual?.cancel();gemeloPanel?.stop();if(armado)desarmar('DETENER del panel');}
 
 /* ==========================================
    CATÁLOGO REAL DE COMANDOS
@@ -1423,7 +1559,7 @@ function reintentarWS() {
     }, demora);
 }
 
-function conectarWS(){if(finalizando||!sesionActiva()||document.hidden||ws&&ws.readyState<2)return;let c;try{c=new WebSocket('wss://vehiculo-iot.duckdns.org/v43/ws/usuario/vehiculos/1');}catch{reintentarWS();return;}ws=c;indicador(UI.ws,'Conectando',COLOR.espera);c.addEventListener('open',()=>{if(ws!==c||!sesionActiva())return;c.send(JSON.stringify({token}));indicador(UI.ws,'Autenticando',COLOR.espera);});c.addEventListener('message',e=>{if(ws!==c||!sesionActiva())return;try{const d=JSON.parse(e.data);if(d.tipo!=='estado_comprador')return;reintentos=0;indicador(UI.ws,'En línea',COLOR.ok);registrar('WSS comprador: '+String(d.estado?.comando??'Sin estado registrado'));}catch{registrar('Evento WSS inválido');}});c.addEventListener('error',()=>{if(ws===c)indicador(UI.ws,'Error',COLOR.error);});c.addEventListener('close',()=>{if(ws!==c)return;ws=null;indicador(UI.ws,'Desconectado',COLOR.error);reintentarWS();});}
+function conectarWS(){if(finalizando||!sesionActiva()||document.hidden||ws&&ws.readyState<2)return;let c;try{c=new WebSocket('wss://vehiculo-iot.duckdns.org/v43/ws/usuario/vehiculos/1');}catch{reintentarWS();return;}ws=c;indicador(UI.ws,'Conectando',COLOR.espera);c.addEventListener('open',()=>{if(ws!==c||!sesionActiva())return;c.send(JSON.stringify({token}));indicador(UI.ws,'Autenticando',COLOR.espera);});c.addEventListener('message',e=>{if(ws!==c||!sesionActiva())return;try{const d=JSON.parse(e.data);if(d.tipo!=='estado_comprador')return;reintentos=0;indicador(UI.ws,'En línea',COLOR.ok);registrar('WSS comprador: '+String(d.estado?.comando??'Sin estado registrado'));}catch{registrar('Evento WSS inválido');}});c.addEventListener('error',()=>{if(ws===c)indicador(UI.ws,'Error',COLOR.error);});c.addEventListener('close',()=>{if(ws!==c)return;ws=null;if(armado)desarmar('WSS desconectado');indicador(UI.ws,'Desconectado',COLOR.error);reintentarWS();});}
 
 /* ==========================================
    EVENTOS WEBSOCKET
@@ -1562,7 +1698,7 @@ async function iniciarSesion(evento){evento.preventDefault();location.replace('i
    CERRAR SESIÓN
    ========================================== */
 
-async function cerrarSesion(){if(finalizando)return;finalizando=true;sensorDock?.close('Sesión cerrada');demoVirtual?.cancel();gemeloPanel?.stop();if(vozPanel?.activo)void vozPanel.close('Cierre de sesión');clearInterval(timerAPI);clearInterval(timerSesion);cerrarWS();token=null;vence=0;location.replace('index.html');}
+async function cerrarSesion(){if(finalizando)return;if(armado)desarmar('Cierre de sesión');finalizando=true;sensorDock?.close('Sesión cerrada');demoVirtual?.cancel();gemeloPanel?.stop();if(vozPanel?.activo)void vozPanel.close('Cierre de sesión');clearInterval(timerAPI);clearInterval(timerSesion);cerrarWS();token=null;vence=0;location.replace('index.html');}
 
 /* ==========================================
    INICIALIZACIÓN
@@ -1815,7 +1951,7 @@ function inicializar() {
     );
 }
 
-// Control comprador V4.5c. Sólo consultas v43; ninguna escritura de movimiento.
+// Consultas autenticadas v43. Las órdenes manuales usan exclusivamente V20 y STOP.
 async function compradorGET(path, jwt=token){
     if(!jwt || !sesionActiva())throw Error('Sesión vencida');
     const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),10000);
@@ -1838,12 +1974,12 @@ async function arranque45c(){
       mostrarPanel();
       document.body.classList.remove('control-comprador-lock');
       const back=document.createElement('button');back.type='button';back.textContent='← Mis vehículos / Monitoreo';back.className='armo-back45c';
-      back.addEventListener('click',()=>{try{ARMO45C.back(sessionStorage,token,vence);gemeloPanel?.stop();cerrarWS();location.replace('comprador.html'+(back.dataset.monitor==='1'?'?vista=monitor':''));}catch{void cerrarSesion();}});
+      back.addEventListener('click',()=>{if(armado)desarmar('Salir del control');try{ARMO45C.back(sessionStorage,token,vence);gemeloPanel?.stop();cerrarWS();location.replace('comprador.html'+(back.dataset.monitor==='1'?'?vista=monitor':''));}catch{void cerrarSesion();}});
       UI.salir.before(back);
       const top=document.createElement('nav');top.className='armo-top45c';top.setAttribute('aria-label','Comprador');const a=document.createElement('strong');a.textContent='CONTROL';const m=document.createElement('button');m.type='button';m.textContent='MONITOREO';m.onclick=()=>{back.dataset.monitor='1';back.click();};top.append(a,m);document.body.prepend(top);
       gemeloPanel?.open();
       window.addEventListener('pageshow',e=>{if(e.persisted)location.replace('index.html');});
-      window.addEventListener('pagehide',()=>{gemeloPanel?.stop();cerrarWS();});
+      window.addEventListener('pagehide',()=>{if(armado)desarmar('Página cerrada');gemeloPanel?.stop();cerrarWS();});
     }catch(e){token=null;vence=0;document.body.textContent='No se pudo abrir el control autorizado: '+e.message+' ';const a=document.createElement('a');a.href='index.html';a.textContent='Volver al login';document.body.append(a);document.body.classList.remove('control-comprador-lock');}
 }
 
