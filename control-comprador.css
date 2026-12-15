@@ -35,3 +35,7 @@ body:has(#pantallaControl .armo-sensors-active.vista-activa),body:has(#pantallaC
  #pantallaControl:has(.armo-sensors-active.vista-activa) .aviso-seguro{display:none!important}
  #pantallaControl .armo-sensor-tools button{min-height:30px;padding:3px 5px;font-size:11px}
 }
+
+/* V5.3c: tres pestañas; brazo y extras siguen dentro de Dirección. */
+#pantallaControl .navegacion-armo{grid-template-columns:repeat(3,minmax(0,1fr))}
+#pantallaControl .panel[data-vista=redundante]{display:none!important}
