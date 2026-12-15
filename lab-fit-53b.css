@@ -1,0 +1,32 @@
+/* V5.3b: viewport layout for both labs, standalone and embedded. */
+html:has(body.armo-fit-lab),body.armo-fit-lab{height:100%;height:100dvh;margin:0;overflow:hidden;overscroll-behavior:none}
+body.armo-fit-lab{font-size:clamp(12px,1.55vw,15px);line-height:1.22}
+.armo-fit-lab [hidden]{display:none!important}
+.armo-fit-lab main.container{height:100%;max-width:1100px!important;padding:4px!important;margin:auto;overflow:hidden}
+.armo-fit-embedded main.container{max-width:none!important;padding:2px!important}
+.armo-fit-shell{height:100%;min-height:0;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;gap:4px}
+.armo-fit-bar,.armo-fit-live,.armo-fit-nav,.armo-fit-group,.armo-fit-pager{display:flex;align-items:center;gap:4px;min-width:0}
+.armo-fit-bar{justify-content:space-between}.armo-fit-title{font-size:clamp(13px,2vw,19px)}
+.armo-fit-live{justify-content:space-between;flex-wrap:wrap;background:#e2eef6;padding:4px 6px;border-radius:6px;font-size:12px;overflow-wrap:anywhere}
+.armo-fit-live>*{margin:0!important}.armo-fit-command{font-weight:800}
+.armo-fit-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:3px}
+.armo-fit-tab{border:1px solid #b5cbdc;border-radius:6px;background:white;color:#16334d;padding:4px 2px;font-size:12px;font-weight:700;min-height:32px;line-height:1.05}
+.armo-fit-tab[aria-current=page]{background:#16334d;color:white}
+.armo-fit-viewport,.armo-fit-page{height:100%;min-height:0;min-width:0;overflow:hidden}
+.armo-fit-inner{display:flex;flex-direction:column;gap:4px;transform-origin:top left;min-width:0;min-height:0}
+.armo-fit-inner p,.armo-fit-inner label,.armo-fit-inner dl,.armo-fit-inner dd,.armo-fit-inner .alert{margin:0!important}
+.armo-fit-inner .card{padding:5px!important;margin:0!important}
+.armo-fit-inner .row{margin:0!important;--bs-gutter-x:4px;--bs-gutter-y:4px}
+.armo-fit-lab .btn{min-height:34px;padding:4px 7px;font-size:12px;line-height:1.15;margin:0!important}
+.armo-fit-lab #stop{min-height:40px;min-width:96px;font-weight:800}
+.armo-fit-lab #hold{min-height:44px;touch-action:none}
+.armo-fit-group{flex-wrap:wrap}.armo-fit-group>*{flex:1 1 auto}
+.armo-fit-inner .stage{aspect-ratio:auto;height:clamp(65px,34dvh,350px);min-height:65px}
+.armo-fit-inner .phone-stage svg{height:clamp(65px,24dvh,190px)}
+.armo-fit-inner .readings{margin:0;gap:3px}.armo-fit-inner .readings div{padding:3px}.armo-fit-inner .readings strong{font-size:14px}
+.armo-fit-inner .table-responsive{overflow:visible}.armo-fit-inner table{table-layout:fixed;width:100%;font-size:12px;margin:0}.armo-fit-inner th,.armo-fit-inner td{overflow-wrap:anywhere;padding:4px!important}
+.armo-fit-inner #log{max-height:none;overflow:visible;padding:5px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.armo-fit-inner .form-control,.armo-fit-inner .form-select{padding:4px 6px;font-size:14px}
+.armo-fit-inner input[type=range]{width:100%}
+.armo-fit-footer{text-align:center;font-size:10px;padding:0!important}
+@media(max-height:320px){.armo-fit-shell{gap:2px}.armo-fit-nav{grid-template-columns:repeat(6,minmax(0,1fr))}.armo-fit-tab{font-size:10px;min-height:25px}.armo-fit-live{font-size:10px;padding:2px}.armo-fit-lab #stop{min-height:32px}.armo-fit-inner .stage{height:clamp(48px,28dvh,130px);min-height:48px}}
