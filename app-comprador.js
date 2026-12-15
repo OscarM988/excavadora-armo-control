@@ -1186,6 +1186,7 @@ async function verificarAPI() {
     }
 
     consultaAPIPendiente = true;
+    void estadoRDS();
 
     const v = versionSesion;
 
@@ -1249,15 +1250,38 @@ async function verificarAPI() {
    ESTADO DE AMAZON RDS
    ========================================== */
 
-function estadoRDS() {
-    // Sin endpoint documentado de diagnóstico
-    // RDS, no afirmar conectividad directa.
+let verificandoRDS = false;
 
-    indicador(
-        UI.rds,
-        "Sin verificar",
-        COLOR.neutro
-    );
+async function estadoRDS() {
+    if (!sesionActiva() || verificandoRDS ||
+        UI.panel.classList.contains("oculto")) return;
+
+    verificandoRDS = true;
+    const sesion = token;
+
+    indicador(UI.rds, "Comprobando", COLOR.espera);
+
+    try {
+        const datos = await compradorGET(
+            "/usuario/vehiculos/1/comandos-permitidos"
+        );
+
+        ARMO45C.catalog(datos);
+
+        if (sesion !== token || !sesionActiva()) return;
+
+        indicador(UI.rds, "Disponible", COLOR.ok);
+        UI.rds.title = "Consulta MySQL correcta mediante FastAPI";
+
+    } catch (error) {
+        if (sesion !== token || !sesionActiva()) return;
+
+        indicador(UI.rds, "Sin verificar", COLOR.error);
+        UI.rds.title = error.message;
+
+    } finally {
+        verificandoRDS = false;
+    }
 }
 
 /* ==========================================
@@ -1322,7 +1346,7 @@ function reintentarWS() {
     }, demora);
 }
 
-function conectarWS(){if(finalizando||!sesionActiva()||document.hidden||ws&&ws.readyState<2)return;let c;try{c=new WebSocket('wss://vehiculo-iot.duckdns.org/v43/ws/usuario/vehiculos/1');}catch{reintentarWS();return;}ws=c;indicador(UI.ws,'Conectando',COLOR.espera);c.addEventListener('open',()=>{if(ws!==c||!sesionActiva())return;c.send(JSON.stringify({token}));indicador(UI.ws,'Autenticando',COLOR.espera);});c.addEventListener('message',e=>{if(ws!==c||!sesionActiva())return;try{const d=JSON.parse(e.data);if(d.tipo!=='estado_comprador')return;reintentos=0;indicador(UI.ws,'Estado recibido',COLOR.ok);registrar('WSS comprador: '+String(d.estado?.comando??'Sin estado registrado'));}catch{registrar('Evento WSS inválido');}});c.addEventListener('error',()=>{if(ws===c)indicador(UI.ws,'Error',COLOR.error);});c.addEventListener('close',()=>{if(ws!==c)return;ws=null;indicador(UI.ws,'Desconectado',COLOR.error);reintentarWS();});}
+function conectarWS(){if(finalizando||!sesionActiva()||document.hidden||ws&&ws.readyState<2)return;let c;try{c=new WebSocket('wss://vehiculo-iot.duckdns.org/v43/ws/usuario/vehiculos/1');}catch{reintentarWS();return;}ws=c;indicador(UI.ws,'Conectando',COLOR.espera);c.addEventListener('open',()=>{if(ws!==c||!sesionActiva())return;c.send(JSON.stringify({token}));indicador(UI.ws,'Autenticando',COLOR.espera);});c.addEventListener('message',e=>{if(ws!==c||!sesionActiva())return;try{const d=JSON.parse(e.data);if(d.tipo!=='estado_comprador')return;reintentos=0;indicador(UI.ws,'En línea',COLOR.ok);registrar('WSS comprador: '+String(d.estado?.comando??'Sin estado registrado'));}catch{registrar('Evento WSS inválido');}});c.addEventListener('error',()=>{if(ws===c)indicador(UI.ws,'Error',COLOR.error);});c.addEventListener('close',()=>{if(ws!==c)return;ws=null;indicador(UI.ws,'Desconectado',COLOR.error);reintentarWS();});}
 
 /* ==========================================
    EVENTOS WEBSOCKET
