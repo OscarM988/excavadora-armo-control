@@ -1,10 +1,14 @@
 "use strict";
 
-const CACHE = "armoiot-pwa-v18";
+const CACHE = "armoiot-pwa-v19";
 
 const ARCHIVOS = [
     "./",
     "./index.html",
+    "./login-45b.css",
+    "./roles-43.css",
+    "./js/sesion-45b.js",
+    "./js/login-45b.js",
     "./styles.css",
     "./acabados.css",
     "./app.js",

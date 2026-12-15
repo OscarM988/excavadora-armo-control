@@ -165,6 +165,7 @@
     }
   </style>
   <link rel="stylesheet" href="roles-43.css">
+<script src="js/sesion-45b.js"></script>
 </head>
 
 <body>
@@ -177,7 +178,7 @@
   <main>
 
     <!-- INICIO DE SESIÓN -->
-    <section id="panelLogin" class="panel">
+    <section id="panelLogin" class="panel oculto">
       <h2>Iniciar sesión</h2>
 
       <form id="formLogin">
@@ -210,7 +211,7 @@
         role="status"
       ></p>
 
-      <a class="enlace" href="portal-43.html">
+      <a class="enlace" href="index.html">
         Regresar al portal
       </a>
     </section>
@@ -373,6 +374,7 @@
 
     function sesionVencida() {
       cerrarSesion();
+      location.replace('index.html');
 
       mensajeLogin.textContent =
         "Tu sesión terminó. Inicia sesión nuevamente.";
@@ -806,7 +808,7 @@
       .addEventListener("click", cargarVehiculos);
 
     document.getElementById("btnSalir")
-      .addEventListener("click", cerrarSesion);
+      .addEventListener("click", () => { cerrarSesion(); location.replace("index.html"); });
 
     document.getElementById("btnMonitoreo")
       .addEventListener("click", () => {
@@ -818,8 +820,18 @@
         }
       });
 
-  </script>
-  
+  window.addEventListener('DOMContentLoaded', async () => {
+  const entrada = window.ARMO45?.take(sessionStorage, 'comprador');
+  if (!entrada) { location.replace('index.html'); return; }
+  tokenComprador = entrada.token;
+  entrada.token = '';
+  panelLogin.classList.add('oculto');
+  panelVehiculos.classList.remove('oculto');
+  setTimeout(() => { cerrarSesion(); location.replace('index.html'); }, Math.max(0, entrada.expires - Date.now()));
+  await cargarVehiculos();
+}, {once:true});
+window.addEventListener('pageshow', e => { if (e.persisted) location.replace('index.html'); });
+</script>
 <script src="js/comprador-simulacion.js"></script>
 <script src="js/comprador-wss.js"></script>
 <script src="js/comprador-demos.js"></script>

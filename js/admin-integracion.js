@@ -95,6 +95,7 @@
       ) {
         token = null;
         actualizarSesion();
+        location.replace('index.html');
       }
 
       throw new Error(
@@ -408,6 +409,7 @@
   // ==========================================
 
   function actualizarSesion() {
+    document.body.classList.toggle('armo-admin-locked', !token);
     if ($("estadoSesion")) {
       $("estadoSesion").textContent = token
         ? "Administrador autenticado (local)"
@@ -449,7 +451,7 @@
     const nota = document.createElement("p");
     nota.textContent =
       "Conectado a la API 4.3 publicada con HTTPS. " +
-      "La contraseña y el token no se guardan en el navegador.";
+      "La contraseña no se guarda. El token se transfiere una sola vez y después se mantiene en memoria.";
 
     contenedor.appendChild(nota);
 
@@ -603,6 +605,7 @@
       asignaciones = [];
 
       mensaje("Sesión administrativa cerrada.");
+      location.replace('index.html');
     });
 
     actualizarSesion();
@@ -1090,6 +1093,12 @@
   // ==========================================
 
   function iniciar() {
+    const entrada = window.ARMO45?.take(sessionStorage, 'administrador');
+    if (!entrada) { location.replace('index.html'); return; }
+    token = entrada.token;
+    entrada.token = '';
+    setTimeout(() => { token = null; actualizarSesion(); location.replace('index.html'); }, Math.max(0, entrada.expires - Date.now()));
+    window.addEventListener('pageshow', e => { if (e.persisted) location.replace('index.html'); });
     crearAcceso();
     prepararFormularioDemos43();
     configurarEventos();
@@ -1120,6 +1129,8 @@
 
 
     queueMicrotask(adecuarFormularios);
+    actualizarSesion();
+    cargarDatos().catch(error => { mensaje(error.message); if(!token) location.replace('index.html'); });
 
     console.info(
       "EXCAVADORA-ARMO 4.3: " +
