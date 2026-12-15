@@ -672,6 +672,9 @@ function puedeArmarV20(){
         !controlJoystick && !extraEnCurso && !vozPanel?.activo && !vozPanel?.bank && !bloqueoVozIncierto &&
         !sensorDock?.active && !demoActiva && !operacionDemo && !demoVirtual?.busy && !demoObserver?.busy && !demoBank?.blocked);
 }
+function nombresV20Validos(codigo){
+    return ({1:['AVANZAR'],2:['RETROCEDER'],3:['GIRAR_PLATAFORMA_IZQUIERDA','GIRAR_IZQUIERDA'],4:['GIRAR_PLATAFORMA_DERECHA','GIRAR_DERECHA'],9:['EXCAVAR'],10:['DESCARGAR_PALA'],11:['GIRAR_VEHICULO_IZQUIERDA'],12:['GIRAR_VEHICULO_DERECHA']})[codigo]||[];
+}
 function estadoV20Disponible(d){
     return d?.version==='V20' && d.id_vehiculo===1 && d.disponible===true && d.habilitado===true &&
         d.vigilancia_activa===true && d.sesion_autorizada===true && d.bloqueado===false &&
@@ -717,7 +720,7 @@ function crearCoordinadorV20(){
         mover(tipo,dir){
             const codigo=mapaCodigoV20[tipo]?.[dir];
             if(!codigo || run || stopping || !armado || demo || controlJoystick!==tipo ||
-                !catalogo.some(x=>Number(x.codigo)===codigo && String(x.nombre).trim().toUpperCase()===MAPA_DIRECCIONES[tipo][dir] && Number(x.activo)===1))return false;
+                !catalogo.some(x=>Number(x.codigo)===codigo && nombresV20Validos(codigo).includes(String(x.nombre).trim().toUpperCase()) && Number(x.activo)===1))return false;
             const r={jwt:token,codigo,tipo,dir,cancelado:false,timer:null,id:null,sec:0,intento:false};
             run=r;
             const vigente=()=>run===r && !r.cancelado && armado && !demo && token===r.jwt && sesionActiva() &&
