@@ -1,3 +1,36 @@
 body{background:#edf3f8!important;color:#19334b!important}header{background:#fff!important;color:#19334b!important;border-color:#cbdde9!important}h1,h2,h3,.mensaje{color:#163b59!important}.panel,.vehiculo{background:#fff!important;color:#19334b!important;border-color:#cbdde9!important;box-shadow:0 3px 18px #16334d0a}select,input{background:#f5f9fc!important;color:#19334b!important;border-color:#afc6d6!important}button{background:#dceeff!important;color:#16334d!important;border:1px solid #a9c7dd!important}button.salir{background:#e6edf4!important;color:#16334d!important}.armo-tabs button[aria-pressed=true]{outline:none!important;background:#163b59!important;color:#fff!important}#abrirControl45c{display:block;width:100%;margin:14px 0;padding:15px;background:#163b59!important;color:white!important;font-weight:700;border-radius:10px}#abrirControl45c:disabled{opacity:.55}.armo-note45c{font-size:14px;color:#475569}a{color:#075985!important}
 
 #panelVehiculos[data-armo-tab="monitor"] #abrirControl45c,#panelVehiculos[data-armo-tab="monitor"] #notaControl45c{display:none!important}
+
+/* V5.3c: historial compacto del comprador, no desplazar la pantalla de monitoreo. */
+body:has(#panelVehiculos[data-armo-tab="monitor"]:not(.oculto)){height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+body:has(#panelVehiculos[data-armo-tab="monitor"]:not(.oculto))>header{flex:0 0 auto;padding:5px 10px}
+body:has(#panelVehiculos[data-armo-tab="monitor"]:not(.oculto))>header h1{font-size:clamp(15px,2.6dvh,23px)}
+body:has(#panelVehiculos[data-armo-tab="monitor"]:not(.oculto))>header p{margin:2px 0;font-size:12px}
+body:has(#panelVehiculos[data-armo-tab="monitor"]:not(.oculto))>main{flex:1 1 0;min-height:0;width:min(100%,1060px);margin:0 auto;padding:4px 6px;display:flex;overflow:hidden}
+#panelVehiculos[data-armo-tab="monitor"]:not(.oculto){flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:4px;margin:0;padding:6px;overflow:hidden}
+#panelVehiculos[data-armo-tab="monitor"]>.armo-tabs{margin:0;flex:0 0 auto;flex-wrap:nowrap;gap:4px}
+#panelVehiculos[data-armo-tab="monitor"]>.armo-tabs button{margin:0;min-width:0;padding:5px}
+#panelVehiculos[data-armo-tab="monitor"]>:is(h2,p,#listaVehiculos){display:none!important}
+#panelVehiculos[data-armo-tab="monitor"] #selectorVehiculoPanel{margin:0;padding:4px;flex:0 0 auto;display:flex;align-items:center;gap:6px}
+#panelVehiculos[data-armo-tab="monitor"] #selectorVehiculoPanel.oculto{display:none!important}
+#panelVehiculos[data-armo-tab="monitor"] #selectorVehiculoPanel label{margin:0;font-size:12px;white-space:nowrap}
+#panelVehiculos[data-armo-tab="monitor"] select{padding:5px;font-size:13px;min-width:0}
+#panelVehiculos[data-armo-tab="monitor"] #panelMonitoreo:not(.oculto){flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:3px}
+#panelMonitoreo h2{font-size:clamp(14px,2.4dvh,20px);margin:0}
+#panelMonitoreo .vehiculo{margin:0;padding:5px 7px;font-size:clamp(10px,1.7dvh,14px)}
+#panelMonitoreo .vehiculo h3{margin:0 0 3px;font-size:clamp(12px,2dvh,16px)}
+#panelMonitoreo .vehiculo:has(#historialComprador){flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+#historialComprador{flex:1 1 0;min-height:0}
+.armo-historial10{height:100%;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));margin:0;padding:0;list-style:none;counter-reset:armo;gap:1px}
+.armo-historial10 li{counter-increment:armo;display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,.8fr);align-items:center;gap:3px;border-bottom:1px solid #e2e8f0;line-height:1.05;min-height:0;font-size:clamp(9px,1.5dvh,13px);overflow-wrap:anywhere}
+.armo-historial10 li::before{content:counter(armo);color:#52677a;text-align:center}
+.armo-historial10 li span{text-align:right;color:#334155}
+#panelVehiculos[data-armo-tab="monitor"]>.acciones{flex:0 0 auto;margin:0;gap:4px}
+#panelVehiculos[data-armo-tab="monitor"] #btnActualizar{display:none}
+#panelVehiculos[data-armo-tab="monitor"] :is(#btnMonitoreo,#btnSalir){margin:0;padding:5px 9px;min-height:30px;font-size:12px}
+#panelVehiculos[data-armo-tab="monitor"]>[data-armo-section="monitor"]{margin:0;padding:4px 6px;flex:0 0 auto}
+#panelVehiculos[data-armo-tab="monitor"]>[data-armo-section="monitor"] h3{font-size:12px;margin:0}
+#panelVehiculos[data-armo-tab="monitor"]>[data-armo-section="monitor"] p{font-size:11px;margin:0;color:#334155}
+#panelVehiculos .vehiculo p,#panelVehiculos .nota{color:#475569}
+@media(max-height:450px){#panelVehiculos[data-armo-tab="monitor"]>[data-armo-section="monitor"]{display:none!important}body:has(#panelVehiculos[data-armo-tab="monitor"]:not(.oculto))>header p{display:none}.armo-historial10{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));grid-auto-flow:column;column-gap:8px}.armo-historial10 li{grid-template-columns:12px minmax(0,1fr) minmax(0,1fr)}}
