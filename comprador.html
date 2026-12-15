@@ -166,7 +166,7 @@
   </style>
   <link rel="stylesheet" href="roles-43.css">
 <script src="js/sesion-45b.js"></script>
-<link rel="stylesheet" href="comprador-light.css">
+<link rel="stylesheet" href="comprador-light.css?v=53c">
 <script src="js/puente-comprador.js"></script>
 </head>
 
@@ -638,166 +638,61 @@
       await cargarMonitoreo(idVehiculo);
     }
 
-    // MONITOREO PROTEGIDO
+    // MONITOREO PROTEGIDO: consultas independientes, sin datos inventados.
+    let monitorRevision=0, monitorPendiente=false;
     async function cargarMonitoreo(idVehiculo) {
-      const panel =
-        document.getElementById("panelMonitoreo");
-
-      const estado =
-        document.getElementById("estadoComprador");
-
-      const historial =
-        document.getElementById("historialComprador");
-
-      if (!tokenComprador || !idVehiculo) {
-        panel.classList.add("oculto");
-        return;
+      const estado=document.getElementById("estadoComprador");
+      const historial=document.getElementById("historialComprador");
+      if (!tokenComprador || !vehiculosAsignados.some(v=>Number(v.id_vehiculo)===idVehiculo)) {
+        panelMonitoreo.classList.add("oculto"); return;
       }
-
-      const consulta = versionConsulta;
-      const tokenActual = tokenComprador;
-
-      panel.classList.remove("oculto");
-
-      estado.textContent = "Consultando estado...";
-      historial.textContent = "Consultando historial...";
-
-      try {
-        const headers = {
-          Authorization: "Bearer " + tokenActual
-        };
-
-        const base =
-          API_URL +
-          "/usuario/vehiculos/" +
-          encodeURIComponent(idVehiculo);
-
-        const [respuestaEstado, respuestaHistorial] =
-          await Promise.all([
-            fetch(base + "/estado", {
-              headers,
-              cache: "no-store"
-            }),
-            fetch(base + "/historial", {
-              headers,
-              cache: "no-store"
-            })
-          ]);
-
-        if (
-          consulta !== versionConsulta ||
-          tokenActual !== tokenComprador ||
-          Number(selectorVehiculo.value) !== idVehiculo
-        ) {
-          return;
-        }
-
-        if (
-          respuestaEstado.status === 401 ||
-          respuestaHistorial.status === 401
-        ) {
-          sesionVencida();
-          return;
-        }
-
-        if (
-          respuestaEstado.status === 403 ||
-          respuestaHistorial.status === 403
-        ) {
-          estado.textContent =
-            "No tienes permiso para este vehículo.";
-
-          historial.textContent =
-            "Acceso al historial denegado.";
-
-          return;
-        }
-
-        if (
-          !respuestaEstado.ok &&
-          respuestaEstado.status !== 404
-        ) {
-          throw new Error(
-            "No se pudo consultar el estado."
-          );
-        }
-
-        if (!respuestaHistorial.ok) {
-          throw new Error(
-            "No se pudo consultar el historial."
-          );
-        }
-
-        // MOSTRAR ESTADO
-        if (respuestaEstado.status === 404) {
-          estado.textContent =
-            "Sin estado registrado.";
-        } else {
-          const datos =
-            await respuestaEstado.json();
-
-          estado.replaceChildren();
-
-          const texto =
-            document.createElement("p");
-
-          texto.textContent =
-            "Último movimiento: " +
-            (datos.comando || "Sin datos") +
-            " | Fecha: " +
-            (datos.fecha_actualizacion || "Sin datos");
-
-          estado.appendChild(texto);
-        }
-
-        // MOSTRAR HISTORIAL
-        const movimientos =
-          await respuestaHistorial.json();
-
-        historial.replaceChildren();
-
-        if (
-          !Array.isArray(movimientos) ||
-          movimientos.length === 0
-        ) {
-          historial.textContent =
-            "No hay movimientos registrados.";
-
-          return;
-        }
-
-        const lista =
-          document.createElement("ol");
-
-        for (const movimiento of movimientos) {
-          const elemento =
-            document.createElement("li");
-
-          elemento.textContent =
-            (movimiento.comando || "Desconocido") +
-            " — " +
-            (movimiento.fecha_hora || "Sin fecha");
-
-          elemento.style.marginBottom = "10px";
-
-          lista.appendChild(elemento);
-        }
-
-        historial.appendChild(lista);
-
-      } catch (error) {
-        if (
-          tokenActual === tokenComprador &&
-          consulta === versionConsulta
-        ) {
-          estado.textContent =
-            "No se pudo actualizar el monitoreo.";
-
-          historial.textContent =
-            error.message;
-        }
+      const revision=++monitorRevision, consulta=versionConsulta, jwt=tokenComprador;
+      const vigente=()=>revision===monitorRevision&&consulta===versionConsulta&&jwt===tokenComprador&&Number(selectorVehiculo.value)===idVehiculo;
+      panelMonitoreo.classList.remove("oculto");
+      monitorPendiente=true;
+      estado.textContent="Consultando estado...";
+      historial.textContent="Consultando historial...";
+      const base=API_URL+"/usuario/vehiculos/"+encodeURIComponent(idVehiculo);
+      async function leer(ruta){
+        const r=await fetch(base+ruta,{headers:{Authorization:"Bearer "+jwt},cache:"no-store"});
+        if(!vigente())return null;
+        if(r.status===401){sesionVencida();return null;}
+        if(!r.ok){const error=new Error("HTTP "+r.status);error.status=r.status;throw error;}
+        return await r.json();
       }
+      async function actualizar(ruta,elemento,pintar){
+        try{const datos=await leer(ruta);if(vigente()&&datos!==null)pintar(datos);}
+        catch(e){if(!vigente())return;elemento.textContent=e.status===403?"Acceso denegado por la API (403). Requiere revisar permisos de esta consulta.":e.status===404&&ruta==="/estado"?"Sin estado registrado.":"No se pudo consultar: "+e.message;}
+      }
+      try{
+        await Promise.all([
+          actualizar("/estado",estado,datos=>{
+            estado.textContent=(datos.comando||"Sin movimiento reportado")+" · "+(datos.fecha_actualizacion||datos.fecha_hora||"Sin fecha");
+          }),
+          actualizar("/historial",historial,datos=>{
+            if(!Array.isArray(datos))throw Error("Formato de historial inesperado");
+            historial.replaceChildren();
+            if(!datos.length){historial.textContent="No hay movimientos registrados.";return;}
+            const lista=document.createElement("ol");lista.className="armo-historial10";
+            datos.slice(0,10).forEach(m=>{
+              const li=document.createElement("li"),nombre=document.createElement("strong"),fecha=document.createElement("span");
+              nombre.textContent=m.comando||m.nombre||"Comando sin nombre";
+              fecha.textContent=m.fecha_hora||m.fecha_actualizacion||"Sin fecha";
+              li.append(nombre,fecha);lista.append(li);
+            });
+            historial.append(lista);
+          })
+        ]);
+      }finally{if(revision===monitorRevision)monitorPendiente=false;}
     }
+    // Refrescar solamente consultas autorizadas al recibir un estado WSS.
+    let monitorTimer;
+    window.addEventListener("armo:estado-comprador",()=>{
+      if(panelVehiculos.dataset.armoTab!=="monitor"||monitorPendiente)return;
+      clearTimeout(monitorTimer);
+      monitorTimer=setTimeout(()=>{if(!monitorPendiente&&panelVehiculos.dataset.armoTab==="monitor"&&tokenComprador)void cargarMonitoreo(Number(selectorVehiculo.value));},800);
+    });
+    window.addEventListener("armo:monitor-visible",()=>{if(tokenComprador&&!monitorPendiente)void cargarMonitoreo(Number(selectorVehiculo.value));});
 
     // EVENTOS PRINCIPALES
     formLogin.addEventListener(
@@ -848,9 +743,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 window.addEventListener('pageshow', e => { if (e.persisted) location.replace('index.html'); });
 </script>
 <script src="js/comprador-simulacion.js"></script>
-<script src="js/comprador-wss.js"></script>
+<script src="js/comprador-wss.js?v=53c"></script>
 <script src="js/comprador-demos.js"></script>
 
-  <script src="js/roles-comprador.js"></script>
+  <script src="js/roles-comprador.js?v=53c"></script>
 </body>
 </html>
