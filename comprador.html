@@ -166,6 +166,8 @@
   </style>
   <link rel="stylesheet" href="roles-43.css">
 <script src="js/sesion-45b.js"></script>
+<link rel="stylesheet" href="comprador-light.css">
+<script src="js/puente-comprador.js"></script>
 </head>
 
 <body>
@@ -247,6 +249,8 @@
         </select>
       </div>
 
+      <button id="abrirControl45c" type="button" disabled>ABRIR CONTROL PRINCIPAL</button>
+      <p class="armo-note45c" id="notaControl45c">Selecciona tu excavadora ARMO 970. El control avanzado opera en virtual.</p>
       <!-- MONITOREO PROTEGIDO -->
       <section id="panelMonitoreo" class="oculto">
 
@@ -341,6 +345,7 @@
       document.getElementById("panelMonitoreo");
 
     let tokenComprador = null;
+    let venceComprador45c = 0;
     let vehiculosAsignados = [];
     let versionConsulta = 0;
 
@@ -349,6 +354,7 @@
       versionConsulta++;
 
       tokenComprador = null;
+      venceComprador45c = 0;
       vehiculosAsignados = [];
 
       listaVehiculos.replaceChildren();
@@ -820,15 +826,24 @@
         }
       });
 
-  window.addEventListener('DOMContentLoaded', async () => {
+  const abrir45c=document.getElementById('abrirControl45c');
+function pintar45c(){abrir45c.disabled=!(tokenComprador&&Date.now()<venceComprador45c&&Number(selectorVehiculo.value)===1&&vehiculosAsignados.some(v=>Number(v.id_vehiculo)===1));}
+selectorVehiculo.addEventListener('change',pintar45c);
+new MutationObserver(pintar45c).observe(selectorVehiculo,{childList:true,subtree:true});
+new MutationObserver(pintar45c).observe(panelVehiculos,{attributes:true,attributeFilter:['class']});
+abrir45c.onclick=()=>{try{pintar45c();if(abrir45c.disabled)return;ARMO45C.store(sessionStorage,tokenComprador,venceComprador45c,1);location.replace('control-comprador.html');}catch(e){document.getElementById('notaControl45c').textContent=e.message;}};
+window.addEventListener('DOMContentLoaded', async () => {
   const entrada = window.ARMO45?.take(sessionStorage, 'comprador');
   if (!entrada) { location.replace('index.html'); return; }
   tokenComprador = entrada.token;
+  venceComprador45c = entrada.expires;
   entrada.token = '';
   panelLogin.classList.add('oculto');
   panelVehiculos.classList.remove('oculto');
   setTimeout(() => { cerrarSesion(); location.replace('index.html'); }, Math.max(0, entrada.expires - Date.now()));
   await cargarVehiculos();
+  pintar45c();
+  if(new URLSearchParams(location.search).get("vista")==="monitor")document.querySelector(".armo-tabs button:last-child")?.click();
 }, {once:true});
 window.addEventListener('pageshow', e => { if (e.persisted) location.replace('index.html'); });
 </script>
