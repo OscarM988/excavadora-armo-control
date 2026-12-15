@@ -101,7 +101,7 @@ let operacionDemo = false;
 
 let armado = false;
 let v20Disponible = false, v20Consultando = false;
-let v20EstadoUI = null;
+let v20EstadoUI = null, v20Refrescar = null;
 let extraEnCurso = false;
 let controlJoystick = null;
 let gemeloPanel = null;
@@ -343,10 +343,13 @@ function configurarNavegacion() {
     estadoFisico.setAttribute('role','status');
     estadoFisico.textContent = 'REAL pendiente · sin órdenes REST';
     v20EstadoUI = estadoFisico;
-    revisarFisico.addEventListener('click', async () => {
-        if (!sesionActiva() || revisarFisico.disabled) return;
+    v20Refrescar = async () => {
+        if (!sesionActiva() || finalizando || armado || v20Consultando || document.hidden) return;
         const sesion = token;
+        v20Consultando = true;
+        v20Disponible = false;
         revisarFisico.disabled = true;
+        pintarControles();
         estadoFisico.textContent = 'Consultando estado V20…';
         try {
             const d = await compradorGET('/usuario/vehiculos/1/control-continuo/estado');
@@ -365,8 +368,9 @@ function configurarNavegacion() {
         } catch (e) {
             v20Disponible = false;
             if (sesion === token && sesionActiva()) estadoFisico.textContent = 'V20 sin verificar: '+e.message;
-        } finally { revisarFisico.disabled = false; pintarControles(); }
-    });
+        } finally { v20Consultando = false; revisarFisico.disabled = false; pintarControles(); }
+    };
+    revisarFisico.addEventListener('click', () => void v20Refrescar());
     // Parada real independiente de la autorización de movimiento V20.
     // Sólo código 13; nunca habilita ni transmite movimientos.
     const pararReal = document.createElement('button');
@@ -1460,6 +1464,7 @@ async function verificarAPI() {
     } finally {
         consultaAPIPendiente = false;
         pintarControles();
+        if (apiDisponible && !armado && sesionActiva() && !document.hidden) void v20Refrescar?.();
     }
 }
 
@@ -1563,7 +1568,7 @@ function reintentarWS() {
     }, demora);
 }
 
-function conectarWS(){if(finalizando||!sesionActiva()||document.hidden||ws&&ws.readyState<2)return;let c;try{c=new WebSocket('wss://vehiculo-iot.duckdns.org/v43/ws/usuario/vehiculos/1');}catch{reintentarWS();return;}ws=c;indicador(UI.ws,'Conectando',COLOR.espera);c.addEventListener('open',()=>{if(ws!==c||!sesionActiva())return;c.send(JSON.stringify({token}));indicador(UI.ws,'Autenticando',COLOR.espera);});c.addEventListener('message',e=>{if(ws!==c||!sesionActiva())return;try{const d=JSON.parse(e.data);if(d.tipo!=='estado_comprador')return;reintentos=0;indicador(UI.ws,'En línea',COLOR.ok);registrar('WSS comprador: '+String(d.estado?.comando??'Sin estado registrado'));}catch{registrar('Evento WSS inválido');}});c.addEventListener('error',()=>{if(ws===c)indicador(UI.ws,'Error',COLOR.error);});c.addEventListener('close',()=>{if(ws!==c)return;ws=null;if(armado)desarmar('WSS desconectado');indicador(UI.ws,'Desconectado',COLOR.error);reintentarWS();});}
+function conectarWS(){if(finalizando||!sesionActiva()||document.hidden||ws&&ws.readyState<2)return;let c;try{c=new WebSocket('wss://vehiculo-iot.duckdns.org/v43/ws/usuario/vehiculos/1');}catch{reintentarWS();return;}ws=c;indicador(UI.ws,'Conectando',COLOR.espera);c.addEventListener('open',()=>{if(ws!==c||!sesionActiva())return;c.send(JSON.stringify({token}));indicador(UI.ws,'Autenticando',COLOR.espera);});c.addEventListener('message',e=>{if(ws!==c||!sesionActiva())return;try{const d=JSON.parse(e.data);if(d.tipo!=='estado_comprador')return;reintentos=0;indicador(UI.ws,'En línea',COLOR.ok);pintarControles();registrar('WSS comprador: '+String(d.estado?.comando??'Sin estado registrado'));}catch{registrar('Evento WSS inválido');}});c.addEventListener('error',()=>{if(ws===c)indicador(UI.ws,'Error',COLOR.error);});c.addEventListener('close',()=>{if(ws!==c)return;ws=null;if(armado)desarmar('WSS desconectado');indicador(UI.ws,'Desconectado',COLOR.error);reintentarWS();});}
 
 /* ==========================================
    EVENTOS WEBSOCKET
