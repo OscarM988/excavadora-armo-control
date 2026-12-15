@@ -1,0 +1,1 @@
+{"name":"armo-cv-51a","private":true,"type":"module","scripts":{"test":"node --test tests/*.test.js","start":"npx --yes http-server@14.1.1 -a 127.0.0.1 -p 8085 -c-1"}}

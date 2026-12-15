@@ -1,0 +1,2 @@
+import {CONFIG} from './config.js';
+export async function createTracker(){const {FilesetResolver,HandLandmarker,DrawingUtils}=await import(CONFIG.vision+'/vision_bundle.mjs');const files=await FilesetResolver.forVisionTasks(CONFIG.vision+'/wasm');const task=await HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:CONFIG.model,delegate:'CPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.6,minHandPresenceConfidence:.6,minTrackingConfidence:.6});return {task,DrawingUtils,connections:HandLandmarker.HAND_CONNECTIONS};}
