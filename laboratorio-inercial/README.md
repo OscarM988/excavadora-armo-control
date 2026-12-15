@@ -8,3 +8,6 @@ En Android Chrome o iOS Safari abre HTTPS, activa sensores mediante un toque y c
 sensor-manager.js permisos y listeners; orientation-engine.js proyección, filtro y clasificación; shake-engine.js primera fase y frenado; command-controller.js habilitación sostenida y pulsos locales; api-client.js catálogo y validación; ws-client.js observación; ui.js integración. El futuro CONTROL debe importar los motores y conectar un adaptador autorizado distinto del simulador, con watchdog físico independiente, STOP confirmado y autorización del servidor. No convertir la validación en ejecución ni utilizar el token de operador.
 ## Pruebas
 tests.mjs contiene casos sintéticos ejecutables con node --experimental-default-type=module tests.mjs. Verificación en teléfono y WSS externo pendiente. No afirmar detención física. Revisar permisos iOS/Android y signos en ambas orientaciones. 
+
+## V5.2b — Sensibilidad de pala
+Umbral inicial 2.5 m/s² (ajustable de 2 a 12), reposo 120 ms, frenado opuesto en 40–500 ms, bloqueo 800 ms. Modo solo pala inhibe órdenes de orientación; mantiene la exigencia de neutral y habilitación sostenida. Los picos verticales y la fase de reconocimiento se muestran sin enviar muestras. Umbrales experimentales para simulación, no validados físicamente.
