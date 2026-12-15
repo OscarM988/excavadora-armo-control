@@ -22,6 +22,7 @@
   }
 
   const panel = document.createElement("section");
+  panel.dataset.armoSection = "control";
   panel.className = "vehiculo";
   panel.hidden = true;
 

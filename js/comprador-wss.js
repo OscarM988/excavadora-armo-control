@@ -17,6 +17,7 @@
   if (!panelVehiculos || !selector) return;
 
   const panel = document.createElement("section");
+  panel.dataset.armoSection = "monitor";
   panel.className = "vehiculo";
   panel.hidden = true;
 
