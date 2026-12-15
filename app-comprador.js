@@ -340,7 +340,37 @@ function configurarNavegacion() {
 
     leyenda.id = "leyendaControl";
 
-    franjaSegura.append(leyenda, botonArmar);
+    const revisarFisico = document.createElement('button');
+    revisarFisico.type = 'button';
+    revisarFisico.className = 'armo-back45c';
+    revisarFisico.textContent = 'Consultar autorización';
+    const estadoFisico = document.createElement('span');
+    estadoFisico.className = 'armo-comprador-note';
+    estadoFisico.setAttribute('role','status');
+    estadoFisico.textContent = 'REAL pendiente · sin órdenes REST';
+    revisarFisico.addEventListener('click', async () => {
+        if (!sesionActiva() || revisarFisico.disabled) return;
+        const sesion = token;
+        revisarFisico.disabled = true;
+        estadoFisico.textContent = 'Consultando estado V20…';
+        try {
+            const d = await compradorGET('/usuario/vehiculos/1/control-continuo/estado');
+            if (sesion !== token || !sesionActiva()) return;
+            if (d?.version !== 'V20' || Number(d.id_vehiculo) !== 1 ||
+                !['habilitado','vigilancia_activa','sesion_autorizada','bloqueado','disponible'].every(k => typeof d[k] === 'boolean')) throw Error('Respuesta V20 no válida');
+            const razones = [];
+            if (!d.habilitado) razones.push('control continuo deshabilitado');
+            if (!d.vigilancia_activa) razones.push('vigilancia inactiva');
+            if (!d.sesion_autorizada) razones.push('sesión no autorizada');
+            if (d.bloqueado) razones.push('bloqueo de seguridad');
+            if (!d.disponible && !razones.length) razones.push('no disponible');
+            estadoFisico.textContent = razones.length ? 'V20: '+razones.join(' · ') : 'V20 disponible según servidor · transporte físico aún pendiente';
+            registrar(estadoFisico.textContent);
+        } catch (e) {
+            if (sesion === token && sesionActiva()) estadoFisico.textContent = 'V20 sin verificar: '+e.message;
+        } finally { revisarFisico.disabled = false; }
+    });
+    franjaSegura.append(leyenda, botonArmar, revisarFisico, estadoFisico);
 
     botonArmar.addEventListener(
         "click",
@@ -549,7 +579,7 @@ function pintarControles() {
         if(leyenda)leyenda.textContent=demoBank.uncertain?'BANCO DEMO INCIERTO · REST manual bloqueado':(demoBank.run?.mode==='shadow'?'BANCO DEMO AWS · SOMBRA DECLARADA · REST manual bloqueado':'BANCO DEMO AWS · REST manual bloqueado · SIN HARDWARE');
         if(controlAviso)controlAviso.textContent='Solo banco de comunicaciones; pose estimada';
     }
-    if(botonArmar){botonArmar.disabled=true;botonArmar.hidden=true;}
+    if(botonArmar){botonArmar.disabled=true;botonArmar.hidden=false;botonArmar.textContent="Habilitar REAL + gemelo";botonArmar.title="Transporte físico pendiente de integración y validación";}
     demoVirtualUI?.paint();
     vozPanel?.sync();
 }

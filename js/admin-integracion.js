@@ -75,7 +75,7 @@
       });
     } catch (_) {
       throw new Error(
-        "No se pudo conectar con la API local. " +
+        "No se pudo conectar con la API publicada. " +
         "Comprueba Uvicorn y CORS."
       );
     }
@@ -400,7 +400,7 @@
     );
 
     mensaje(
-      "Datos administrativos actualizados desde MySQL local."
+      "Datos administrativos actualizados mediante FastAPI 4.3."
     );
   }
 
@@ -412,7 +412,7 @@
     document.body.classList.toggle('armo-admin-locked', !token);
     if ($("estadoSesion")) {
       $("estadoSesion").textContent = token
-        ? "Administrador autenticado (local)"
+        ? "Administrador autenticado"
         : "Sesión administrativa sin verificar";
     }
 
@@ -444,7 +444,7 @@
 
     const titulo = document.createElement("h3");
     titulo.textContent =
-      "Administración local · Práctica 4.3";
+      "Administración · Práctica 4.3";
 
     contenedor.appendChild(titulo);
 
@@ -723,7 +723,7 @@
     await cargarDatos();
 
     mensaje(
-      "Registro guardado correctamente en MySQL local."
+      "Registro guardado correctamente mediante la API."
     );
   }
 
@@ -751,7 +751,7 @@
 
       <p>
         Esta demostración se registrará únicamente
-        en MySQL local de pruebas.
+        mediante la API administrativa.
         No ejecutará movimientos físicos.
       </p>
 
@@ -867,7 +867,7 @@
           await cargarDatos();
 
           mensaje(
-            "Demostración registrada correctamente en MySQL local."
+            "Demostración registrada correctamente mediante la API."
           );
 
         } catch (error) {
@@ -1044,7 +1044,7 @@
 
       label.htmlFor = "adminIdVehiculo";
       label.textContent =
-        "ID del vehículo existente en MySQL local";
+        "ID del vehículo existente";
 
       const input = document.createElement("input");
 
@@ -1083,7 +1083,7 @@
 
       if (submit) {
         submit.textContent =
-          "Guardar en MySQL local";
+          "Guardar registro";
       }
     });
   }

@@ -1,0 +1,27 @@
+/* Future Light: overrides only on the administrative page. */
+body.armo-admin-light{--fondo:#edf3f8;--blanco:#fff;--oscuro:#16334d;--principal:#16334d;--amarillo:#dceeff;--borde:#c8d9e6;--texto:#16334d;--secundario:#52677a;background:var(--fondo);color:var(--texto);font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color-scheme:light}
+.armo-admin-light .encabezado,.armo-admin-light .pie{background:#fff;color:#16334d;border-bottom:1px solid var(--borde)}
+.armo-admin-light .marca p,.armo-admin-light .sesion,.armo-admin-light .nota,.armo-admin-light .tarjeta small,.armo-admin-light .titulo-seccion p{color:#52677a}
+.armo-admin-light .navegacion,.armo-admin-light .menu-lateral{background:#fff;border-color:var(--borde)}
+.armo-admin-light .navegacion a,.armo-admin-light .menu-btn,.armo-admin-light .menu-lateral h2{color:#16334d}
+.armo-admin-light .navegacion a.activo,.armo-admin-light .menu-btn.activo{background:#dceeff;color:#16334d;box-shadow:inset 0 0 0 1px #a9c9df}
+.armo-admin-light .menu-btn:hover{background:#edf6fc;color:#16334d}
+.armo-admin-light .tarjeta,.armo-admin-light .panel{background:#fff;color:#16334d;border-color:var(--borde);box-shadow:0 2px 8px #16334d0a}
+.armo-admin-light .tarjeta h3,.armo-admin-light .tarjeta strong,.armo-admin-light .panel h3,.armo-admin-light .titulo-seccion h2{color:#16334d}
+.armo-admin-light .accion{background:#16334d;color:#fff;border:1px solid #16334d}
+.armo-admin-light .accion:hover{background:#244d6b;color:#fff}
+.armo-admin-light th{background:#e8f1f8;color:#16334d}
+.armo-admin-light td{color:#243b53;border-color:#dbe5ed;overflow-wrap:anywhere}
+.armo-admin-light tbody tr:hover{background:#f5f9fc}
+.armo-admin-light .vacio{color:#52677a}
+.armo-admin-light .mensaje{background:#eaf4fc;border-color:#b7d4e8;color:#16476a}
+.armo-admin-light .form-admin,.armo-admin-light .form-clientes{background:#f5f9fc;border-color:#c8d9e6;color:#16334d}
+.armo-admin-light .form-admin h3,.armo-admin-light .form-clientes h3,.armo-admin-light .campo-admin label,.armo-admin-light .clientes-campo label{color:#16334d}
+.armo-admin-light input,.armo-admin-light select,.armo-admin-light textarea{background:#fff;color:#16334d;border:1px solid #a8bdcf;border-radius:8px;padding:10px;font:inherit;max-width:100%}
+.armo-admin-light .btn-secundario,.armo-admin-light .clientes-cancelar{background:#fff;color:#16334d;border:1px solid #a8bdcf}
+.armo-admin-light .etiqueta-borrador,.armo-admin-light .advertencia-admin,.armo-admin-light .clientes-nota{color:#805000}
+.armo-admin-light :is(button,a,input,select,textarea):focus-visible{outline:3px solid #0284c7;outline-offset:2px}
+.armo-admin-light button:disabled{opacity:.55;cursor:not-allowed}
+.armo-admin-light .pie{border-top:1px solid var(--borde);border-bottom:0}
+.armo-admin-light .indicadores p{padding:10px;border:1px solid #dbe5ed;border-radius:8px;background:#f5f9fc}
+@media(max-width:700px){.armo-admin-light .encabezado,.armo-admin-light .navegacion{padding:12px}.armo-admin-light .menu-lateral{padding:10px}.armo-admin-light .tabla-contenedor{max-width:100%;overflow-x:auto}}
