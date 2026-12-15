@@ -264,8 +264,9 @@ function configurarNavegacion() {
 
     const vistas = [
         ["Dirección", 2],
-        ["Brazo", 3],
-        ["Extras", 4],
+        // Brazo y extras permanecen en los joysticks de Dirección.
+
+        
         ["Demo", 5],
         ["Monitor", 6]
     ];
