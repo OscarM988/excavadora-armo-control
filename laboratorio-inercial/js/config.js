@@ -1,0 +1,2 @@
+export const CONFIG=Object.freeze({api:'https://vehiculo-iot.duckdns.org/v43',ws:'wss://vehiculo-iot.duckdns.org/v43/ws/usuario/vehiculos/1',vehicle:1,stable:250,lost:350,pulse:500,tilt:10,yaw:15,shake:5,minShake:100,maxShake:300,cooldown:800});
+export const COMMANDS=Object.freeze({1:'AVANZAR',2:'RETROCEDER',3:'GIRAR PLATAFORMA IZQUIERDA',4:'GIRAR PLATAFORMA DERECHA',5:'MÚSICA',6:'VELOCIDAD',7:'LUCES',9:'EXCAVAR',10:'DESCARGAR PALA',11:'GIRAR ORUGAS IZQUIERDA',12:'GIRAR ORUGAS DERECHA',13:'DETENER'});

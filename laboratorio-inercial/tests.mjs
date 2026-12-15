@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {wrap,worldVertical,screenAngles,OrientationEngine} from './js/orientation-engine.js';
+import {ShakeEngine} from './js/shake-engine.js';
+import {Controller} from './js/command-controller.js';
+assert.equal(wrap(1-359),2);
+assert.equal(worldVertical({beta:0,gamma:0},{x:1,y:2,z:3}),3);
+assert.equal(worldVertical({beta:0,gamma:0},{x:null,y:0,z:0}),null);
+const e=new OrientationEngine();e.calibrate(screenAngles({alpha:359,beta:0,gamma:0}));assert.equal(e.read(screenAngles({alpha:1,beta:1,gamma:1})).code,13);
+for(let i=0;i<20;i++)e.read(screenAngles({alpha:359,beta:25,gamma:0}));assert.equal(e.read(screenAngles({alpha:359,beta:25,gamma:0})).code,1);
+const sh=new ShakeEngine();assert.equal(sh.read(6,0).code,13);assert.equal(sh.read(-6,150).code,10);assert.equal(sh.read(6,300).code,13);
+const sh2=new ShakeEngine();sh2.read(-6,0);assert.equal(sh2.read(6,150).code,9);
+const seen=[],c=new Controller((code)=>seen.push(code));assert.equal(c.hold(false,0),false);assert.equal(c.hold(true,0),true);c.update({valid:true,code:1,neutral:false},1);c.update({valid:true,code:1,neutral:false},251);assert.equal(c.active,1);c.tick(751);assert.equal(c.active,13);c.update({valid:true,code:1,neutral:false},900);assert.equal(c.active,13);c.stop('Soltar');assert.equal(c.held,false);console.log('Casos sintéticos correctos');
