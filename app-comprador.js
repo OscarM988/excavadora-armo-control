@@ -736,7 +736,7 @@ function crearCoordinadorV20(){
                 d.resultado?.id_vehiculo===1 && d.resultado?.codigo===r.codigo && d.resultado?.secuencia===seq &&
                 d.resultado?.identificador===d.identificador && d.resultado?.publicado===true &&
                 d.resultado?.acuse_esp8266===true && d.resultado?.confirmacion_fisica===false;
-            const fallar=()=>{if(run===r){registrar('V20 interrumpido: detener y consultar autorización');desarmar('Control V20 interrumpido');}};
+            const fallar=(motivo='Contexto de control no vigente')=>{if(run===r){const mensaje='V20 interrumpido: '+motivo;desarmar(mensaje);if(v20EstadoUI)v20EstadoUI.textContent=mensaje;}};
             const renovar=async()=>{
                 if(!vigente()){fallar();return;}
                 const inicio=performance.now();
@@ -747,28 +747,34 @@ function crearCoordinadorV20(){
                     if(!verificarAck(d,seq))throw Error('ACK inválido');
                     r.sec=seq;
                     r.timer=setTimeout(renovar,Math.max(0,200-(performance.now()-inicio)));
-                }catch{fallar();}
+                }catch(e){fallar('renovar · '+(e?.name==='AbortError'?'tiempo de respuesta agotado':String(e?.message||'error').slice(0,120)));}
             };
             void(async()=>{
+                let etapa='estado';
                 try{
                     const inicioConsulta=performance.now();
-                    const estado=await compradorGET(rutaV20+'estado',r.jwt);
-                    if(!vigente() || performance.now()-inicioConsulta>450){fallar();return;}
-                    if(!estadoV20Disponible(estado))throw Error('No disponible');
+                    const estado=await compradorGET(rutaV20+'estado',r.jwt,1500);
+                    const consultaMs=Math.round(performance.now()-inicioConsulta);
+                    registrar('V20 estado previo: '+consultaMs+' ms');
+                    if(!vigente()){fallar('Gesto o contexto cancelado durante consulta de estado');return;}
+                    if(consultaMs>1500){fallar('Consulta de estado superó 1500 ms');return;}
+                    if(!estadoV20Disponible(estado))throw Error('Servidor no autoriza el inicio');
                     const id_pulsacion=crypto.randomUUID();
                     const solicitud={codigo_comando:r.codigo,id_pulsacion};
+                    etapa='permiso-inicio';
                     const t=await postCompradorV20(rutaV20+'permiso-inicio',solicitud,r.jwt,400);
                     if(!vigente()){fallar();return;}
                     if(t?.confirmacion_fisica!==false || t.id_pulsacion!==id_pulsacion || t.codigo_comando!==r.codigo ||
                         !/^[a-f0-9]{32}$/.test(t.ticket_inicio||''))throw Error('Ticket inválido');
                     r.intento=true;
+                    etapa='iniciar';
                     const d=await postCompradorV20(rutaV20+'iniciar',{...solicitud,ticket_inicio:t.ticket_inicio},r.jwt,500);
                     if(!vigente()){fallar();return;}
                     if(!verificarAck(d,0) || d.renovacion_ms!==200)throw Error('ACK inválido');
                     r.id=d.identificador;
                     gemeloPanel?.send('real-move',r.codigo);
                     r.timer=setTimeout(renovar,0);
-                }catch{fallar();}
+                }catch(e){fallar(etapa+' · '+(e?.name==='AbortError'?'tiempo de respuesta agotado':String(e?.message||'error').slice(0,120)));}
             })();
             return true;
         },
@@ -1961,9 +1967,9 @@ function inicializar() {
 }
 
 // Consultas autenticadas v43. Las órdenes manuales usan exclusivamente V20 y STOP.
-async function compradorGET(path, jwt=token){
+async function compradorGET(path, jwt=token, timeoutMs=10000){
     if(!jwt || !sesionActiva())throw Error('Sesión vencida');
-    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),10000);
+    const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),timeoutMs);
     try{const r=await fetch('https://vehiculo-iot.duckdns.org/v43'+path,{headers:{Accept:'application/json',Authorization:'Bearer '+jwt},cache:'no-store',redirect:'error',signal:ac.signal});
       if(!r.ok)throw Error('API comprador HTTP '+r.status);return await r.json();
     }finally{clearTimeout(timer);}
