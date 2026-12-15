@@ -114,6 +114,7 @@
           return;
         }
 
+        window.dispatchEvent(new Event("armo:estado-comprador"));
         estado.textContent =
           "Movimiento: " +
           (datos.estado.comando || "Sin datos") +
