@@ -657,12 +657,12 @@
         const r=await fetch(base+ruta,{headers:{Authorization:"Bearer "+jwt},cache:"no-store"});
         if(!vigente())return null;
         if(r.status===401){sesionVencida();return null;}
-        if(!r.ok){const error=new Error("HTTP "+r.status);error.status=r.status;throw error;}
+        if(!r.ok){const error=new Error("HTTP "+r.status);error.status=r.status;try{const body=await r.json();if(typeof body?.detail==="string")error.detail=body.detail.slice(0,240);}catch{}throw error;}
         return await r.json();
       }
       async function actualizar(ruta,elemento,pintar){
         try{const datos=await leer(ruta);if(vigente()&&datos!==null)pintar(datos);}
-        catch(e){if(!vigente())return;elemento.textContent=e.status===403?"Acceso denegado por la API (403). Requiere revisar permisos de esta consulta.":e.status===404&&ruta==="/estado"?"Sin estado registrado.":"No se pudo consultar: "+e.message;}
+        catch(e){if(!vigente())return;elemento.textContent=e.status===403?"Acceso denegado (403): "+(e.detail||"Requiere revisar permisos de esta consulta."):e.status===404&&ruta==="/estado"?"Sin estado registrado.":"No se pudo consultar: "+e.message;}
       }
       try{
         await Promise.all([
@@ -670,11 +670,12 @@
             estado.textContent=(datos.comando||"Sin movimiento reportado")+" · "+(datos.fecha_actualizacion||datos.fecha_hora||"Sin fecha");
           }),
           actualizar("/historial",historial,datos=>{
-            if(!Array.isArray(datos))throw Error("Formato de historial inesperado");
+            if(!datos||Number(datos.id_vehiculo)!==idVehiculo||datos.solo_lectura!==true||!Array.isArray(datos.movimientos))throw Error("Formato de historial protegido inesperado");
+            const movimientos=datos.movimientos;
             historial.replaceChildren();
-            if(!datos.length){historial.textContent="No hay movimientos registrados.";return;}
+            if(!movimientos.length){historial.textContent="No hay movimientos registrados.";return;}
             const lista=document.createElement("ol");lista.className="armo-historial10";
-            datos.slice(0,10).forEach(m=>{
+            movimientos.slice(0,10).forEach(m=>{
               const li=document.createElement("li"),nombre=document.createElement("strong"),fecha=document.createElement("span");
               nombre.textContent=m.comando||m.nombre||"Comando sin nombre";
               fecha.textContent=m.fecha_hora||m.fecha_actualizacion||"Sin fecha";
