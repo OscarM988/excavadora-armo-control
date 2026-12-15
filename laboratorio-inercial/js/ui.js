@@ -1,3 +1,5 @@
+import {makeSensorBridge} from '../../js/sensor-bridge-53.js';
+const sensorBridge=makeSensorBridge('imu');
 import {CONFIG,COMMANDS} from './config.js';
 import {OrientationEngine,screenAngles,worldVertical,finite} from './orientation-engine.js';
 import {ShakeEngine} from './shake-engine.js';
@@ -10,7 +12,7 @@ const log=s=>{const d=document.createElement('div');d.textContent=new Date().toL
 const indicator=(id,s,ok=false)=>{say(id,s);$(id).className=ok?'ok':'bad';};
 const orient=new OrientationEngine(),shake=new ShakeEngine(),api=new ApiClient();
 let lastCode=13,raw=null,angles=null,acc=null,ot=-Infinity,mt=-Infinity,screen=0,sim=false,calibrated=false,healthOK=false,rdOK=false,shakeBusy=false,shakePulse=false,quietAt=0,holdId=null,holdingKey=false,starting=false;
-const controller=new Controller((code,reason)=>{say('command',code+' · '+COMMANDS[code]);if(code!==13)lastCode=code;log(reason+' · '+COMMANDS[code]);});
+const controller=new Controller((code,reason)=>{sensorBridge.report(code);say('command',code+' · '+COMMANDS[code]);if(code!==13)lastCode=code;log(reason+' · '+COMMANDS[code]);});
 function stop(reason){controller.stop(reason);shake.reset();shakeBusy=false;shakePulse=false;holdId=null;holdingKey=false;$('hold').setAttribute('aria-pressed','false');say('gesture','DETENER · '+reason);}
 function invalidate(reason){stop(reason);orient.reset();calibrated=false;raw=angles=acc=null;ot=mt=-Infinity;quietAt=0;say('sensorStatus',reason);}
 function limits(){return [Math.max(10,Math.min(35,Number($('tilt').value)||10)),Math.max(15,Math.min(45,Number($('yaw').value)||15))];}

@@ -109,11 +109,12 @@ let demoObserver = null;
 let demoBank = null;
 let demoVirtualUI = null;
 let bloqueoVozIncierto = false;
+let sensorDock = null;
 const gemeloActivo = () => Boolean(gemeloPanel?.activo);
-const gemeloListo = () => Boolean(!demoBank?.blocked && !demoObserver?.busy && !demoVirtual?.busy && gemeloPanel?.activo && gemeloPanel?.listo && sesionActiva() && !armado && !coordinador?.detencionEnCurso && !coordinador?.enviando && !demoActiva && !operacionDemo);
+const gemeloListo = () => Boolean(!sensorDock?.active && !demoBank?.blocked && !demoObserver?.busy && !demoVirtual?.busy && gemeloPanel?.activo && gemeloPanel?.listo && sesionActiva() && !armado && !coordinador?.detencionEnCurso && !coordinador?.enviando && !demoActiva && !operacionDemo);
 const gemeloVirtual = () => gemeloActivo() && !armado;
 // La entrada virtual no depende de la cola REST. La activación REAL sí.
-const entradaVirtualLista = () => Boolean(!demoBank?.blocked && !demoObserver?.busy && !demoVirtual?.busy && gemeloVirtual() && gemeloPanel.listo && sesionActiva() && !demoActiva && !operacionDemo);
+const entradaVirtualLista = () => Boolean(!sensorDock?.active && !demoBank?.blocked && !demoObserver?.busy && !demoVirtual?.busy && gemeloVirtual() && gemeloPanel.listo && sesionActiva() && !demoActiva && !operacionDemo);
 let paradaJoystickReal = null;
 function solicitarParadaJoystick(){
     if(!gemeloActivo() || !armado) return coordinador.detener({forzar:true});
@@ -582,9 +583,11 @@ function pintarControles() {
     if(botonArmar){botonArmar.disabled=true;botonArmar.hidden=false;botonArmar.textContent="Habilitar REAL + gemelo";botonArmar.title="Transporte físico pendiente de integración y validación";}
     demoVirtualUI?.paint();
     vozPanel?.sync();
+    sensorDock?.sync();
 }
 
 function desarmar(motivo = "") {
+    sensorDock?.close(motivo || 'Control desarmado');
     if(demoBank?.busy)void demoBank.cancel(motivo||"Control desarmado");
     const eraBancoVoz = Boolean(vozPanel?.bank);
     void vozPanel?.close("Control desarmado");
@@ -962,7 +965,7 @@ function instalarExtras() {
    DETENER
    ========================================== */
 
-async function detenerAhora(){demoVirtual?.cancel();gemeloPanel?.stop();}
+async function detenerAhora(){sensorDock?.close('DETENER');demoVirtual?.cancel();gemeloPanel?.stop();}
 
 /* ==========================================
    CATÁLOGO REAL DE COMANDOS
@@ -1515,7 +1518,7 @@ async function iniciarSesion(evento){evento.preventDefault();location.replace('i
    CERRAR SESIÓN
    ========================================== */
 
-async function cerrarSesion(){if(finalizando)return;finalizando=true;demoVirtual?.cancel();gemeloPanel?.stop();if(vozPanel?.activo)void vozPanel.close('Cierre de sesión');clearInterval(timerAPI);clearInterval(timerSesion);cerrarWS();token=null;vence=0;location.replace('index.html');}
+async function cerrarSesion(){if(finalizando)return;finalizando=true;sensorDock?.close('Sesión cerrada');demoVirtual?.cancel();gemeloPanel?.stop();if(vozPanel?.activo)void vozPanel.close('Cierre de sesión');clearInterval(timerAPI);clearInterval(timerSesion);cerrarWS();token=null;vence=0;location.replace('index.html');}
 
 /* ==========================================
    INICIALIZACIÓN
@@ -1530,9 +1533,18 @@ function inicializar() {
         });
     }
 
+    if(gemeloPanel&&window.ArmoSensorDock){
+      sensorDock=new window.ArmoSensorDock({
+        panel:gemeloPanel.panel,
+        canUse:()=>Boolean(sesionActiva()&&!finalizando&&!armado&&!document.hidden&&document.hasFocus()&&gemeloPanel.activo&&gemeloPanel.listo&&gemeloPanel.mode==='virtual'&&gemeloPanel.panel.classList.contains('vista-activa')&&gemeloPanel.panel.getClientRects().length&&apiDisponible&&navigator.onLine&&ws?.readyState===WebSocket.OPEN&&coordinador?.catalogoListo&&!controlJoystick&&!extraEnCurso&&!vozPanel?.activo&&!demoActiva&&!operacionDemo&&!demoVirtual?.busy&&!demoObserver?.busy&&!demoBank?.blocked),
+        allowed:code=>catalogo.some(c=>Number(c.codigo)===code&&Number(c.activo)===1),
+        send:code=>code===13?gemeloPanel.stop():gemeloPanel.send('move',code),
+        stop:()=>gemeloPanel.stop(), changed:()=>pintarControles(),log:registrar
+      });
+    }
     // V3.8.2a: reproducción virtual y observación WSS de solo lectura.
     if (gemeloPanel) void Promise.all([import('./gemelo-digital/demo-almacenada.mjs'),import('./gemelo-digital/demo-wss.mjs'),import('./gemelo-digital/demo-banco.mjs'),import('./voz/src/demo-cancel-panel.js')]).then(([{StoredDemo},{DemoWssObserver},{DemoBank},{DemoCancelPanel}])=>{
-        const base=()=>Boolean(gemeloVirtual()&&gemeloPanel.listo&&gemeloPanel.mode==='virtual'&&sesionActiva()&&!finalizando&&!document.hidden&&gemeloPanel.panel.classList.contains('vista-activa')&&gemeloPanel.panel.getClientRects().length&&!vozPanel?.activo&&!controlJoystick&&!extraEnCurso&&!demoActiva&&!operacionDemo&&!coordinador?.enviando&&!coordinador?.detencionEnCurso);
+        const base=()=>Boolean(!sensorDock?.active&&gemeloVirtual()&&gemeloPanel.listo&&gemeloPanel.mode==='virtual'&&sesionActiva()&&!finalizando&&!document.hidden&&gemeloPanel.panel.classList.contains('vista-activa')&&gemeloPanel.panel.getClientRects().length&&!vozPanel?.activo&&!controlJoystick&&!extraEnCurso&&!demoActiva&&!operacionDemo&&!coordinador?.enviando&&!coordinador?.detencionEnCurso);
         const available=()=>base()&&document.hasFocus()&&!demoObserver?.busy&&!demoBank?.blocked;
         // El observador puede esperar eventos con otra ventana visible en primer plano.
         // No permite movimiento físico ni envía comandos al servidor.
@@ -1628,7 +1640,7 @@ function inicializar() {
         void import('./voz/control-panel.js').then(({ArmoVoicePanel}) => {
             const online = () => navigator.onLine;
             const eligible = () => {
-                const base = !demoBank?.blocked && gemeloPanel.activo && gemeloPanel.listo && sesionActiva() && !finalizando &&
+                const base = !sensorDock?.active && !demoBank?.blocked && gemeloPanel.activo && gemeloPanel.listo && sesionActiva() && !finalizando &&
                     gemeloPanel.panel.classList.contains('vista-activa') && gemeloPanel.panel.getClientRects().length &&
                     !controlJoystick && !extraEnCurso && !demoActiva && !operacionDemo && !document.hidden && apiDisponible && online() && coordinador?.catalogoListo;
                 if (!base) return false;
