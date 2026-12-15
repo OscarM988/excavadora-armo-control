@@ -373,7 +373,49 @@ function configurarNavegacion() {
             if (sesion === token && sesionActiva()) estadoFisico.textContent = 'V20 sin verificar: '+e.message;
         } finally { revisarFisico.disabled = false; }
     });
-    franjaSegura.append(leyenda, botonArmar, revisarFisico, estadoFisico);
+    // Parada real independiente de la autorización de movimiento V20.
+    // Sólo código 13; nunca habilita ni transmite movimientos.
+    const pararReal = document.createElement('button');
+    pararReal.type = 'button';
+    pararReal.textContent = 'DETENER REAL (STOP)';
+    pararReal.style.cssText = 'border-radius:9px;padding:6px 12px;font-weight:700;background:#b91c1c;color:white;min-height:36px;';
+    const estadoParadaReal = document.createElement('span');
+    estadoParadaReal.className = 'armo-comprador-note';
+    estadoParadaReal.setAttribute('role','status');
+    estadoParadaReal.textContent = 'Parada lógica por red; no sustituye el corte eléctrico.';
+    pararReal.addEventListener('click', async () => {
+        if (pararReal.disabled) return;
+        if (!sesionActiva()) {
+            estadoParadaReal.textContent = 'STOP no enviado: sesión vencida. Usa el corte físico.';
+            return;
+        }
+        const sesion = token;
+        pararReal.disabled = true;
+        estadoParadaReal.textContent = 'Solicitando DETENER al ESP8266…';
+        const ac = new AbortController();
+        const timeout = setTimeout(() => ac.abort(), 6000);
+        try {
+            const r = await fetch('https://vehiculo-iot.duckdns.org/v43/usuario/vehiculos/1/ejecutar-comando', {
+                method:'POST', headers:{Accept:'application/json','Content-Type':'application/json',Authorization:'Bearer '+sesion},
+                body:JSON.stringify({codigo_comando:13,duracion_ms:1}),
+                cache:'no-store',redirect:'error',signal:ac.signal
+            });
+            if (!r.ok) throw Error('HTTP '+r.status);
+            const d = await r.json();
+            if (d?.ejecutado !== true || d?.acuse_esp8266 !== true ||
+                d?.confirmacion_fisica !== false || d?.resultado?.id_vehiculo !== 1 ||
+                d?.resultado?.codigo !== 13 || d?.resultado?.acuse_esp8266 !== true ||
+                d?.resultado?.salidas_ordenadas_apagadas !== true ||
+                d?.resultado?.confirmacion_fisica !== false) throw Error('ACK incompleto');
+            estadoParadaReal.textContent = 'STOP ACK recibido: salidas ordenadas apagadas; parada eléctrica no confirmada.';
+        } catch (e) {
+            estadoParadaReal.textContent = 'STOP no confirmado. Usa el corte físico; no se autoriza movimiento.';
+        } finally {
+            clearTimeout(timeout);
+            pararReal.disabled = false;
+        }
+    });
+    franjaSegura.append(leyenda, botonArmar, revisarFisico, estadoFisico, pararReal, estadoParadaReal);
 
     botonArmar.addEventListener(
         "click",
