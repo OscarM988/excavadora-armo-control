@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"><title>Invitado | EXCAVADORA-ARMO</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="acabados.css"><link rel="stylesheet" href="invitado-47b.css"><script defer src="js/invitado-47b.js"></script></head><body class="guest47b"><main id="pantallaControl"><nav class="guest-nav" aria-label="Acceso de invitado">CONTROL · INVITADO</nav><header class="guest-header"><div><h1>EXCAVADORA-ARMO</h1><p>Control manual</p></div><a href="index.html">Salir</a></header><p class="guest-warning">Modo local · Control físico no habilitado · DEMO no disponible para invitados</p><section
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://vehiculo-iot.duckdns.org; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'"><title>Invitado | EXCAVADORA-ARMO</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="acabados.css"><link rel="stylesheet" href="invitado-47b.css?v=53c"><script defer src="js/invitado-53c.js?v=53c"></script></head><body class="guest47b"><main id="pantallaControl"><nav class="guest-nav" aria-label="Acceso de invitado">CONTROL · INVITADO</nav><header class="guest-header"><div><h1>EXCAVADORA-ARMO</h1><p>Control manual</p></div><a href="index.html">Salir</a></header><p class="guest-warning">Control físico de invitado · requiere autorización temporal del servidor</p><div class="guest-auth"><button type="button" id="guestConsultar">Consultar disponibilidad</button><span id="guestAutorizacion" role="status">Autorización física pendiente.</span></div><section
             class="panel vista-activa" data-vista="direccion"
             aria-label="Control principal de la excavadora">
 
@@ -17,10 +17,10 @@
 
                     <div
                         id="joystick"
-                        class="joystick-base"
+                        class="joystick-base" aria-disabled="true" inert
                         role="group"
-                        aria-label="Joystick de dirección, simulación local"
-                        tabindex="0">
+                        aria-label="Joystick de dirección, control físico pendiente"
+                        tabindex="-1">
 
                         <span
                             class="joystick-flecha arriba"
@@ -50,7 +50,7 @@
                         id="direccionActual"
                         class="joystick-estado"
                         aria-live="polite">
-                        NEUTRAL · Solo local
+                        NEUTRAL · Bloqueado
                     </output>
 
                 </div>
@@ -68,7 +68,7 @@
 
                         <button
                             type="button"
-                            class="btn-funcion btn-extra-mini"
+                            class="btn-funcion btn-extra-mini" disabled
                             data-local="5"
                            >
                             <svg class="armo-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="16" rx="3" ry="2"/></svg>
@@ -77,7 +77,7 @@
 
                         <button
                             type="button"
-                            class="btn-funcion btn-extra-mini"
+                            class="btn-funcion btn-extra-mini" disabled
                             data-local="6"
                            >
                             <svg class="armo-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19a10 10 0 1 1 16 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1"/></svg>
@@ -86,7 +86,7 @@
 
                         <button
                             type="button"
-                            class="btn-funcion btn-extra-mini"
+                            class="btn-funcion btn-extra-mini" disabled
                             data-local="7"
                            >
                             <svg class="armo-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4"/><path d="M9 14a7 7 0 1 1 6 0c-1 1-1 2-1 2h-4s0-1-1-2z"/></svg>
@@ -95,9 +95,9 @@
 
                         <button
                             type="button"
-                            class="btn-funcion btn-extra-mini"
+                            class="btn-funcion btn-extra-mini" disabled
                             data-local="8"
-                            disabled title="No disponible para invitados">
+                            title="No disponible para invitados">
                             <svg class="armo-icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4z"/></svg>
                             <span>DEMO</span>
                         </button>
@@ -107,16 +107,16 @@
                     <!-- DETENER ORIGINAL -->
                     <button
                         type="button"
-                        id="btnDetener"
+                        id="btnDetener" disabled
                         class="btn-detener btn-detener-central"
                        
-                        aria-label="DETENER simulación local">
+                        aria-label="DETENER, transporte físico pendiente">
                         <svg class="armo-icono" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
                         <span>DETENER</span>
                     </button>
 
                     <p class="control-aviso">
-                        Simulación local · Sin órdenes REST
+                        Control físico sujeto a autorización
                     </p>
 
                 </div>
@@ -132,8 +132,8 @@
                         id="joystickBrazo"
                         class="joystick-base"
                         role="group"
-                        aria-label="Joystick de brazo, simulación local"
-                        tabindex="0">
+                        aria-label="Joystick de brazo, control físico pendiente"
+                        tabindex="-1">
 
                         <span
                             class="joystick-flecha arriba"
@@ -163,11 +163,11 @@
                         id="brazoActual"
                         class="joystick-estado"
                         aria-live="polite">
-                        NEUTRAL · Solo local
+                        NEUTRAL · Bloqueado
                     </output>
 
                 </div>
 
             </div>
 
-        </section><section class="guest-status" aria-label="Estado local"><strong id="guestEstado" role="status" aria-live="polite">DETENER · Sin órdenes REST</strong><p id="guestExtras">Música: apagada · Luces: apagadas · Velocidad: normal (simuladas)</p></section><footer>EXCAVADORA-ARMO · Control manual de invitado · 2026</footer></main></body></html>
+        </section><section class="guest-status" aria-label="Estado local"><strong id="guestEstado" role="status" aria-live="polite">DETENER · Control físico no habilitado</strong><p id="guestExtras">Sin sesión de exhibición física. No se enviaron comandos.</p></section><footer>EXCAVADORA-ARMO · Control manual de invitado · 2026</footer></main></body></html>
