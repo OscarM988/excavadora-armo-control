@@ -29,3 +29,7 @@ test('Integración con observador real: ocho eventos WSS, una ejecución y STOP 
  event('demo_iniciado');for(const s of steps){event('demo_movimiento',{orden:s.orden,duracion_ms:s.duracion_ms,pausa_ms:s.pausa_ms,movimiento:{id_vehiculo:1,id_comando:s.id_comando,codigo:s.codigo,persistido:true,origen:'DEMO'}});now+=s.duracion_ms+s.pausa_ms;}
  f.setState('finalizado');event('demo_finalizado');await tick();assert.equal(f.bank.blocked,false);assert.deepEqual(render.filter(x=>x[0]==='demo-step').map(x=>x[1].code),steps.map(x=>x.codigo));assert.equal(f.calls.filter(x=>x[0]==='execute').length,1);assert.equal(f.calls.filter(x=>x[0]==='stop').length,2);
 });
+
+// V3.9.6d: declaración explícita de modalidad; sin acceso a red real.
+test('Sombra exige consentimiento y DEMO soportada; modalidad desconocida bloqueada',async()=>{const f=fixture();for(const [mode,id,consent] of [['shadow',1,false],['shadow',2,true],['real',1,true],['shadow',1,'true']])assert.equal(await f.bank.start({id,stopId:13,jwt:'test',consent,mode}),false);assert.deepEqual(f.calls,[]);});
+test('Sombra conserva STOP previo, inicio único y cancelación',async()=>{const f=fixture();assert.equal(await f.bank.start({id:1,stopId:13,jwt:'test',consent:true,mode:'shadow'}),true);assert.equal(f.bank.run.mode,'shadow');assert.deepEqual(f.calls,[['stop'],['arm',1],['execute',1]]);await f.bank.cancel();assert.equal(f.bank.blocked,false);assert.deepEqual(f.calls.filter(x=>['stop','cancel'].includes(x[0])),[['stop'],['cancel'],['stop']]);});

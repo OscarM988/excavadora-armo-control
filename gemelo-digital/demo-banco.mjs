@@ -1,4 +1,4 @@
-// Banco de comunicaciones: solo con hardware físicamente desconectado.
+// Banco de comunicaciones: sin hardware o ESP8266 sombra declarado, sin actuadores ni registros conectados.
 // No controla actuadores directamente, no reintenta iniciar una DEMO.
 const terminal = new Set(['sin_ejecucion','finalizado','cancelado','error']);
 export class DemoBank {
@@ -16,9 +16,9 @@ export class DemoBank {
   try{const d=await this.sendStop(r.stopId,r.jwt);const m=d?.movimiento||d;if(m?.id_vehiculo!==1||m.id_comando!==r.stopId||m.codigo!==13||m.persistido!==true)throw Error('DETENER HTTP no confirmado');this.say('Banco DEMO: DETENER HTTP aceptado');if(!await seen)throw Error('DETENER WSS no observado');this.say('Banco DEMO: DETENER observado en WSS (correlación probable)');}
   finally{this.unschedule(timer);if(this.waiter===waiter)this.waiter=null;resolve(false);}
  }
- async start({id,stopId,jwt,consent}){
-  if(this.blocked||!consent||!this.available()||!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(stopId)||stopId<1||!jwt)return false;
-  const r={id,stopId,jwt,aborted:false,issued:false,settled:false,accepted:false,completed:false,finishing:false,preparing:true};this.run=r;this.changed();
+ async start({id,stopId,jwt,consent,mode='disconnected'}){
+  if(this.blocked||consent!==true||!['disconnected','shadow'].includes(mode)||(mode==='shadow'&&![1,3,4].includes(id))||!this.available()||!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(stopId)||stopId<1||!jwt)return false;
+  const r={id,stopId,jwt,mode,aborted:false,issued:false,settled:false,accepted:false,completed:false,finishing:false,preparing:true};this.run=r;this.changed();
   try{
    this.say('Banco DEMO: verificando que AWS esté libre');if(!terminal.has(await this.state()))throw Error('Otra DEMO en ejecución; no se inició ninguna');
    if(r.aborted||!this.available())throw Error('Inicio cancelado');
