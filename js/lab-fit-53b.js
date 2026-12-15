@@ -11,7 +11,7 @@ const make=(tag,cls='',txt='')=>{const n=document.createElement(tag);if(cls)n.cl
 const shell=make('div','armo-fit-shell'),bar=make('div','armo-fit-bar'),nav=make('nav','armo-fit-nav'),live=make('div','armo-fit-live'),viewport=make('div','armo-fit-viewport'),pages=[];
 nav.setAttribute('aria-label','Secciones del laboratorio');bar.append(make('strong','armo-fit-title',imu?'Sensores inerciales':'Visión por computadora'),$('stop'));
 const dl=right.querySelector('dl'),gesture=$('gesture'),command=$('command');
-live.append(gesture,command);gesture.classList.add('armo-fit-gesture');command.classList.add('armo-fit-command');
+gesture.previousElementSibling?.remove();command.previousElementSibling?.remove();live.append(gesture,command);gesture.classList.add('armo-fit-gesture');command.classList.add('armo-fit-command');
 const page=(name,...nodes)=>{const p=make('section','armo-fit-page'),inner=make('div','armo-fit-inner'),b=make('button','armo-fit-tab',name);b.type='button';p.id='armo-fit-page-'+pages.length;b.setAttribute('aria-controls',p.id);inner.append(...nodes.filter(Boolean));p.append(inner);viewport.append(p);nav.append(b);pages.push({p,inner,b});b.onclick=()=>show(pages.length?pages.findIndex(x=>x.b===b):0);return inner;};
 const group=(...nodes)=>{const x=make('div','armo-fit-group');x.append(...nodes.filter(Boolean));return x;};
 const lbl=id=>$(id)?.closest('label');
@@ -44,6 +44,7 @@ let active=-1,raf=0;
 function fit(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const x=pages[active];if(!x)return;const el=x.inner;el.style.transform='';el.style.width='100%';el.style.height='';const available=x.p.clientHeight;const natural=el.scrollHeight;if(available>0&&natural>available+1){const scale=available/natural;el.style.transform='scale('+scale+')';el.style.width='100%';} });}
 function show(i){if(i===active)return;if(active>=0)$('stop').click();active=i;pages.forEach(({p,b},j)=>{p.hidden=j!==i;b.setAttribute('aria-current',j===i?'page':'false');});fit();}
 main.replaceChildren(shell);shell.append(bar,live,nav,viewport);
+if(embedded){const stash=make('div');stash.hidden=true;stash.append(login,$('validate')||right.querySelector('#validate'));shell.append(stash);}
 if(!embedded&&footer){footer.className='armo-fit-footer';shell.append(footer);}
 if(embedded)document.body.classList.add('armo-fit-embedded');
 document.body.classList.add('armo-fit-lab');
